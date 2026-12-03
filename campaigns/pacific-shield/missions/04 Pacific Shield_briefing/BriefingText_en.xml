@@ -1,0 +1,13 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 4. PACIFIC SHIELD
+    <LineBreak/>22 October 2005
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>A major Chinese surface force is approaching through the East China Sea from multiple directions, supported by hostile aircraft and a submarine. Neutral ships and civilian aircraft are present.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Find and destroy all seven Chinese surface combatants. The submarine and aircraft are not required kills. The mission fails if all coalition surface vessels are lost.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Deploy within the marked area and identify contacts before engaging. Red areas are estimates. Kadena airbase is configured for purchased, unassigned aircraft. Enemy strength is fixed and does not scale to your fleet.
+  </TextBlock>
+</Grid>

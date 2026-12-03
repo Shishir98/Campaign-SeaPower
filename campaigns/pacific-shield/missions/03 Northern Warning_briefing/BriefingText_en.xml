@@ -1,0 +1,13 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 3. NORTHERN WARNING
+    <LineBreak/>15 October 2005
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>North Korean raiders and Chinese frigates are approaching the coalition in the Sea of Japan from multiple directions. A Chinese submarine and hostile aircraft are also suspected. Civilian ships and aircraft are in the area.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Identify contacts and destroy all five hostile surface ships. The submarine and aircraft are not required kills. The mission fails if all coalition surface vessels are lost.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Use the marked deployment area and treat the red contact areas as estimates. Miho airbase is configured for preparation of purchased, unassigned aircraft.
+  </TextBlock>
+</Grid>

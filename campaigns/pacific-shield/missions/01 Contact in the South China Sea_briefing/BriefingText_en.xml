@@ -1,0 +1,13 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 1. CONTACT IN THE SOUTH CHINA SEA
+    <LineBreak/>3 October 2005
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>A coalition patrol is monitoring a busy shipping route amid escalating Chinese interceptions. Hostile surface contacts may approach from more than one direction; hostile aircraft are also expected.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Identify contacts and destroy both Chinese surface attackers. Protect the task force and avoid engaging neutral ships or civilian aircraft.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Deploy within the marked area. Red contact areas indicate estimates, not exact positions. The mission fails if all coalition surface vessels are destroyed.
+  </TextBlock>
+</Grid>
