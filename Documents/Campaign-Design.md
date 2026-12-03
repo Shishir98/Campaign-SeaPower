@@ -1,5 +1,7 @@
 # Pacific Shield: campaign design
 
+> **Superseded:** This is the earlier four-mission China/North Korea concept. The active campaign is the ten-mission China-only arc documented in `ten-mission-operational-design.md`; do not use this document as the current roster, objective, or dependency specification.
+
 ## Vision
 
 A fictional four-mission, linear Task Force Mode campaign in 2005. A U.S.-led coalition responds to escalating Chinese and North Korean attacks across the South China Sea, East China Sea and Sea of Japan. Missions should ordinarily take 45–60 minutes, with varied pacing and a challenging but fair escalation.

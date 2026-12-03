@@ -1,5 +1,7 @@
 # Pacific Shield: mod and unit audit
 
+> **Superseded for current content:** This audit records an earlier four-mission/North Korea-era roster and dependency decision. Its selected-force, North Korean, PLAAF, and Korean Crisis claims do not describe the active ten-mission campaign; use `2005-asset-and-weapons-matrix.md` and the authored mission files instead. No Workshop or user mod configuration was changed.
+
 Audit of installed files and publicly available mod descriptions, used to make final roster and dependency decisions. Design/selection work is complete; in-game load, pricing and behavior testing are tracked separately (see "Outstanding in-game checks").
 
 **User confirmation:** All installed mods load and their dependencies are installed. This confirmation is accepted for the current setup; effective in-game prices, campaign discovery and testing the specific six-pack dependency set together remain outstanding.
