@@ -7,11 +7,12 @@
     <LineBreak/>A coalition forward airbase approach is threatened by a PLAN surface and air attack.
     <LineBreak/><LineBreak/>MISSION
     <LineBreak/>Destroy the three designated PLAN ships and protect the airbase. Its destruction fails the mission. Kadena is configured for player airbase preparation; preparation, launch and recovery are unverified and not required for victory. The exact sea geometry and deployment area still require editor verification.
+    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions. In addition to the PLAN targets stated above, all 3 Soviet-aligned warships are required kills.
     <LineBreak/><LineBreak/>PLANNING
     <LineBreak/>Additional PLAN warships may be present; only designated ships are required kills.
     <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
     <LineBreak/>Deploy within the marked area. Ship-deployment and facility-point labels are references only; estimated ship spreads do not depict weapon range. The mission fails if all coalition surface vessels are destroyed.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines use initial mission placements with a 3 nm graphic margin; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines estimate the initial Chinese and Soviet-aligned surface groups; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>

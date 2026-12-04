@@ -98,6 +98,10 @@ MISSION_DIFFICULTY_EXPECTATIONS = {
     9: 5,
     10: 5,
 }
+MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM = 100.0
+SUBMARINE_CLEARANCE_NM = (40.0, 60.0)
+AWACS_CLEARANCE_NM = 270.0
+AWACS_ESCORT_RANGE_NM = 27.0
 
 
 class Report:
@@ -439,28 +443,45 @@ def check_geometry(
     if None in (map_lat, map_lon, initial_lat, initial_lon):
         report.error(f"{path.name}: missing map/environment center or briefing map center")
         return
-    if abs(map_lat - initial_lat) > 0.05 or abs(map_lon - initial_lon) > 0.05:
-        report.error(f"{path.name}: briefing and environment map centers differ")
-
     check_estimated_map_symbols(path, sections, report)
 
     operating = sections.get("MapSymbol_OperatingArea", {})
     point = operating.get("GeoPoint", "").split(",")
-    if len(point) >= 2:
-        op_lat, op_lon = as_float(point[0]), as_float(point[1])
-        if op_lat is not None and op_lon is not None:
-            if distance_nm(map_lat, map_lon, op_lat, op_lon) > 10:
-                report.error(f"{path.name}: operating-area symbol is over 10 NM from map center")
-    else:
-        report.error(f"{path.name}: missing MapSymbol_OperatingArea GeoPoint")
-
     deployment = sections.get("Zone_Deployment", {})
-    point = deployment.get("GeoPoint", "").split(",")
-    if len(point) >= 2:
-        zone_lat, zone_lon = as_float(point[0]), as_float(point[1])
-        if zone_lat is not None and zone_lon is not None:
-            if distance_nm(map_lat, map_lon, zone_lat, zone_lon) > 100:
-                report.warn(f"{path.name}: deployment zone is over 100 NM from map center")
+    zone_point = deployment.get("GeoPoint", "").split(",")
+    op_lat = as_float(point[0]) if len(point) >= 2 else None
+    op_lon = as_float(point[1]) if len(point) >= 2 else None
+    zone_lat = as_float(zone_point[0]) if len(zone_point) >= 2 else None
+    zone_lon = as_float(zone_point[1]) if len(zone_point) >= 2 else None
+    radius = as_float(operating.get("RadiusNm"))
+    width = as_float(deployment.get("WidthNm"))
+    height = as_float(deployment.get("HeightNm"))
+    if None in (op_lat, op_lon, zone_lat, zone_lon, radius, width, height):
+        report.error(f"{path.name}: invalid operating-area or deployment geometry")
+    elif operating.get("Kind") != "Circle" or radius <= 0 or width <= 0 or height <= 0:
+        report.error(f"{path.name}: invalid operating-area circle or deployment rectangle")
+    else:
+        if distance_nm(initial_lat, initial_lon, op_lat, op_lon) > 1:
+            report.error(f"{path.name}: briefing map is not centered on the operating area")
+        longitude_scale = 60 * math.cos(math.radians(zone_lat))
+        if not -90 < zone_lat < 90 or longitude_scale <= 0:
+            report.error(f"{path.name}: invalid deployment latitude")
+        else:
+            for east in (-width / 2, width / 2):
+                for north in (-height / 2, height / 2):
+                    if distance_nm(op_lat, op_lon, zone_lat + north / 60,
+                                   zone_lon + east / longitude_scale) > radius:
+                        report.error(f"{path.name}: operating-area symbol does not cover the deployment zone")
+                        break
+        waypoints = nm_positions(sections.get("Taskforce1Vessel1", {}).get("Waypoints", ""))
+        if not waypoints:
+            report.error(f"{path.name}: player anchor has no approach waypoint")
+        else:
+            east, north = waypoints[-1]
+            goal_lat = map_lat + north / 60
+            goal_lon = map_lon + east / (60 * math.cos(math.radians(map_lat)))
+            if distance_nm(op_lat, op_lon, goal_lat, goal_lon) > radius:
+                report.error(f"{path.name}: operating-area symbol does not cover the approach destination")
 
     airbase_symbols = [
         values for name, values in sections.items()
@@ -506,7 +527,7 @@ def check_estimated_map_symbols(
         value for key, value in map_symbols.items()
         if re.fullmatch(r"Symbol\d+", key)
     }
-    required = {"MapSymbol_ContactArea"}
+    required = {"MapSymbol_ContactArea", "MapSymbol_AWACSEscortArea"}
     asset_types = {
         item[0]
         for item in COASTAL_DEFENSE_EXPECTATIONS.get(mission_number, ())
@@ -599,7 +620,20 @@ def check_estimated_map_symbols(
             positions = nm_positions(values.get("RelativePositionInNM", ""))
             if positions:
                 east, north = positions[0]
-                if ((east - center_x) / radius_x) ** 2 + ((north - center_z) / radius_z) ** 2 > 1:
+                contact_contains = ((east - center_x) / radius_x) ** 2 + ((north - center_z) / radius_z) ** 2 <= 1
+                escort_symbol = sections.get("MapSymbol_AWACSEscortArea", {})
+                escort_point = escort_symbol.get("GeoPoint", "").split(",")
+                escort_lat = as_float(escort_point[0]) if len(escort_point) >= 2 else None
+                escort_lon = as_float(escort_point[1]) if len(escort_point) >= 2 else None
+                escort_radius = as_float(escort_symbol.get("RadiusNm"))
+                escort_contains = (
+                    escort_symbol.get("Kind") == "Circle"
+                    and None not in (escort_lat, escort_lon, escort_radius)
+                    and escort_radius > 0
+                    and distance_nm(map_lat + north / 60, map_lon + east / longitude_scale,
+                                    escort_lat, escort_lon) <= escort_radius
+                )
+                if not contact_contains and not escort_contains:
                     report.error(f"{path.name} [{name}]: start is outside the contact estimate")
 
     for name in ("MapSymbol_Facility", "MapSymbol_Airbase"):
@@ -669,6 +703,576 @@ def nm_positions(value: str) -> list[tuple[float, float]]:
     return positions
 
 
+def read_asset_sections(path: Path) -> dict[str, dict[str, str]] | None:
+    sections: dict[str, dict[str, str]] = {}
+    section = ""
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith((";", "#", "//")):
+            continue
+        match = re.match(r"^\[([^\]]+)\](?:\s*(?:[#;].*)?)?$", line)
+        if match:
+            section = match.group(1)
+            sections.setdefault(section, {})
+        elif section and "=" in line:
+            key, value = (part.strip() for part in line.split("=", 1))
+            value = re.split(r"\s*(?://|;|#)", value, maxsplit=1)[0].strip()
+            sections[section][key] = value
+    return sections
+
+
+def ammunition_max_range_nm(path: Path, report: Report, location: str) -> float | None:
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError) as exc:
+        report.error(f"{location}: cannot read ammunition definition {path}: {exc}")
+        return None
+
+    ranges: list[float] = []
+    for line in lines:
+        match = re.match(
+            r"^\s*(MaxLaunchRange|MaxRange)\s*=\s*([^/;#]+?)"
+            r"(?:\s*(?://|;|#)\s*(.*))?$",
+            line,
+        )
+        if not match:
+            continue
+        key, raw_value, comment = match.groups()
+        value = as_float(raw_value.strip())
+        if value is None or value < 0:
+            report.error(f"{location}: invalid {key} in ammunition definition {path}")
+            continue
+        units = (comment or "").casefold()
+        if re.search(r"\b(?:nm|nmi|nautical miles?)\b", units):
+            ranges.append(value)
+        elif re.search(r"\b(?:m|meter|meters|metre|metres)\b", units):
+            ranges.append(value / 1852)
+        elif re.search(r"\b(?:km|kilometer|kilometers|kilometre|kilometres)\b", units):
+            ranges.append(value * 1000 / 1852)
+        else:
+            report.error(
+                f"{location}: {key} units are not specified in ammunition definition {path}"
+            )
+    if not ranges:
+        report.error(f"{location}: no configured maximum weapon range in {path}")
+        return None
+    return max(ranges)
+
+
+def resolve_land_unit_weapon_range_nm(
+    unit_id: str,
+    reference: str,
+    inventory: dict[tuple[str, str], list[dict[str, str]]],
+    ammunition_dir: Path,
+    report: Report,
+    location: str,
+) -> float | None:
+    original_rows = [
+        row for row in inventory.get((unit_id, reference), [])
+        if row.get("variant_provider") == "original"
+    ]
+    source_paths: set[Path] = set()
+    for row in original_rows:
+        for source in re.split(r"[;|]", row.get("unit_definition_sources", "")):
+            provider, separator, raw_path = source.strip().partition(":")
+            source_path = Path(raw_path) if separator else None
+            if provider == "original" and source_path and source_path.is_file():
+                source_paths.add(source_path)
+    if len(source_paths) != 1:
+        report.error(
+            f"{location}: cannot resolve one accessible base-game unit definition "
+            f"for {unit_id} / {reference}"
+        )
+        return None
+
+    unit_path = next(iter(source_paths))
+    unit_sections = read_asset_sections(unit_path)
+    if unit_sections is None:
+        report.error(f"{location}: cannot read unit definition {unit_path}")
+        return None
+    systems = unit_sections.get("WeaponSystems")
+    count = as_int(systems.get("NumberOfWeaponSystems") if systems else None, -1)
+    if count < 0:
+        if not systems and not any(
+            re.fullmatch(r"WeaponSystem\d+", name) for name in unit_sections
+        ):
+            if unit_id == "wp_cross_slot":
+                return None
+        report.error(f"{location}: weapon-system count is unresolved in {unit_path}")
+        return None
+    defined_systems = {
+        name for name in unit_sections
+        if re.fullmatch(r"WeaponSystem\d+", name)
+    }
+    expected_systems = {f"WeaponSystem{index}" for index in range(1, count + 1)}
+    if defined_systems != expected_systems:
+        report.error(
+            f"{location}: declared weapon-system count does not match definitions in {unit_path}"
+        )
+    if count == 0:
+        if defined_systems:
+            report.error(f"{location}: weapon systems exist despite a zero count in {unit_path}")
+        return None
+
+    ranges: list[float] = []
+    for index in range(1, count + 1):
+        system = unit_sections.get(f"WeaponSystem{index}")
+        magazine_name = system.get("AssociatedMagazine", "") if system else ""
+        magazine = unit_sections.get(magazine_name)
+        ammunition = sorted(
+            value for key, value in (magazine or {}).items()
+            if re.fullmatch(r"Ammunition\d+", key) and value
+        )
+        if not magazine_name or not ammunition:
+            report.error(
+                f"{location}: weapon system {index} has no resolvable magazine ammunition "
+                f"in {unit_path}"
+            )
+            continue
+        for ammo_id in ammunition:
+            ammo_path = ammunition_dir / f"{ammo_id}.ini"
+            ammo_range = ammunition_max_range_nm(
+                ammo_path, report, f"{location} ({ammo_id})"
+            )
+            if ammo_range is not None:
+                ranges.append(ammo_range)
+    return max(ranges) if ranges else None
+
+
+def minimum_distance_to_deployment_zone_nm(
+    zone_latitude: float,
+    zone_longitude: float,
+    width: float,
+    height: float,
+    target_latitude: float,
+    target_longitude: float,
+) -> float | None:
+    longitude_scale = 60 * math.cos(math.radians(zone_latitude))
+    if longitude_scale <= 0:
+        return None
+    target_east = (target_longitude - zone_longitude) * longitude_scale
+    target_north = (target_latitude - zone_latitude) * 60
+    nearest_east = max(-width / 2, min(width / 2, target_east))
+    nearest_north = max(-height / 2, min(height / 2, target_north))
+    nearest_latitude = zone_latitude + nearest_north / 60
+    nearest_longitude = zone_longitude + nearest_east / longitude_scale
+    return distance_nm(
+        target_latitude, target_longitude, nearest_latitude, nearest_longitude
+    )
+
+
+def check_deployment_assignment(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    campaign_values: dict[str, str],
+    report: Report,
+) -> None:
+    zone_name = "Zone_Deployment"
+    anchor_name = "Taskforce1Vessel1"
+    if campaign_values.get("TaskForceModeDeploymentZoneRestrictions", "").casefold() != "false":
+        report.error(f"{mission_path.name}: deployment zone restrictions must remain disabled")
+    zone = sections.get(zone_name, {})
+    if zone_name not in sections.get("Zones", {}).values():
+        report.error(f"{mission_path.name}: deployment zone is not registered")
+    if zone.get("Type") != "Deployment" or zone.get("Shape") != "Rectangle":
+        report.error(f"{mission_path.name}: expected a rectangular deployment zone")
+    if "Vessel" not in zone.get("AllowedUnitTypes", "").split(","):
+        report.error(f"{mission_path.name}: deployment zone does not allow vessels")
+    env = sections.get("Environment", {})
+    map_lat = as_float(env.get("MapCenterLatitude"))
+    map_lon = as_float(env.get("MapCenterLongitude"))
+    point = zone.get("GeoPoint", "").split(",")
+    zone_lat = as_float(point[0]) if len(point) >= 2 else None
+    zone_lon = as_float(point[1]) if len(point) >= 2 else None
+    width = as_float(zone.get("WidthNm"))
+    height = as_float(zone.get("HeightNm"))
+    positions = nm_positions(sections.get(anchor_name, {}).get("RelativePositionInNM", ""))
+    if None in (map_lat, map_lon, zone_lat, zone_lon, width, height) or not positions:
+        report.error(f"{mission_path.name}: cannot locate the player anchor in its deployment zone")
+        return
+    longitude_scale = 60 * math.cos(math.radians(map_lat))
+    if longitude_scale <= 0 or width <= 0 or height <= 0:
+        report.error(f"{mission_path.name}: invalid deployment assignment geometry")
+        return
+    if width < 32 or height < 32:
+        report.error(f"{mission_path.name}: recommended deployment zone must be at least 32 NM per side")
+    east, north = positions[0]
+    anchor_lat = map_lat + north / 60
+    anchor_lon = map_lon + east / longitude_scale
+    zone_scale = 60 * math.cos(math.radians(zone_lat))
+    if (abs((anchor_lon - zone_lon) * zone_scale) > width / 2
+            or abs((anchor_lat - zone_lat) * 60) > height / 2):
+        report.error(f"{mission_path.name}: player anchor is outside its deployment zone")
+
+
+def required_destroyed_targets_in_victory_chain(
+    sections: dict[str, dict[str, str]],
+) -> set[str]:
+    victory_triggers = {
+        name for name, values in sections.items()
+        if TRIGGER_RE.match(name)
+        and values.get("Action_Victory", "").casefold() == "taskforce1"
+    }
+    def visit(trigger_name: str, visited: set[str]) -> set[str]:
+        if trigger_name in visited:
+            return set()
+        visited.add(trigger_name)
+        values = sections.get(trigger_name, {})
+        completion_expression = values.get("ConditionsCompleted", "")
+        if re.search(r"\bOR\b|\bNOT\s*\(", completion_expression, re.IGNORECASE):
+            return set()
+        required: set[str] = set()
+        active_conditions = re.findall(
+            r"(?:(\bNOT)\s+)?<(Condition\d+)>", completion_expression, re.IGNORECASE
+        )
+        for negation, condition_name in active_conditions:
+            if negation:
+                continue
+            prefix = f"Condition_{condition_name}_"
+            condition_type = values.get(f"{prefix}Type", "")
+            if condition_type == "TriggerCompleted":
+                linked = [
+                    name.strip() for name in values.get(f"{prefix}Triggers", "").split(",")
+                    if name.strip()
+                ]
+                if len(linked) == 1:
+                    required.update(visit(linked[0], visited))
+            elif condition_type == "UnitDestroyed":
+                targets = [
+                    target.strip()
+                    for target in values.get(f"{prefix}Units", "").split(",")
+                    if target.strip()
+                ]
+                raw_minimum = values.get(f"{prefix}MinimumUnits")
+                minimum = as_int(raw_minimum, -1)
+                if (
+                    targets
+                    and len(set(targets)) == len(targets)
+                    and raw_minimum is not None
+                    and minimum == len(targets)
+                ):
+                    required.update(targets)
+        return required
+
+    required_per_victory = [
+        visit(trigger_name, set()) for trigger_name in sorted(victory_triggers)
+    ]
+    return set.intersection(*required_per_victory) if required_per_victory else set()
+
+
+def check_deployment_clearance(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    inventory: dict[tuple[str, str], list[dict[str, str]]],
+    root: Path,
+    report: Report,
+) -> None:
+    environment = sections.get("Environment", {})
+    map_lat = as_float(environment.get("MapCenterLatitude"))
+    map_lon = as_float(environment.get("MapCenterLongitude"))
+    zone = sections.get("Zone_Deployment", {})
+    point = zone.get("GeoPoint", "").split(",")
+    zone_lat = as_float(point[0]) if len(point) >= 2 else None
+    zone_lon = as_float(point[1]) if len(point) >= 2 else None
+    width = as_float(zone.get("WidthNm"))
+    height = as_float(zone.get("HeightNm"))
+    if (
+        None in (map_lat, map_lon, zone_lat, zone_lon, width, height)
+        or width <= 0
+        or height <= 0
+        or not (-90 <= zone_lat <= 90 and -180 <= zone_lon <= 180)
+    ):
+        report.error(f"{mission_path.name}: cannot validate hostile clearance from invalid deployment geometry")
+        return
+    if 60 * math.cos(math.radians(zone_lat)) <= 0:
+        report.error(f"{mission_path.name}: invalid deployment latitude for hostile-clearance validation")
+        return
+
+    map_longitude_scale = 60 * math.cos(math.radians(map_lat))
+    if map_longitude_scale <= 0:
+        report.error(f"{mission_path.name}: invalid map latitude for hostile-clearance validation")
+        return
+    coastal_types = {
+        unit_id
+        for expected_units in COASTAL_DEFENSE_EXPECTATIONS.values()
+        for unit_id, *_ in expected_units
+    }
+    coastal_ranges: dict[tuple[str, str], float | None] = {}
+
+    def check_target(target_name: str, latitude: float, longitude: float) -> float:
+        clearance = minimum_distance_to_deployment_zone_nm(
+            zone_lat, zone_lon, width, height, latitude, longitude
+        )
+        if clearance is None:
+            report.error(f"{mission_path.name}: cannot calculate clearance for [{target_name}]")
+            return 0
+        if target_name.startswith("Taskforce2Submarine"):
+            if not SUBMARINE_CLEARANCE_NM[0] <= clearance <= SUBMARINE_CLEARANCE_NM[1]:
+                report.error(
+                    f"{mission_path.name}: initial submarine [{target_name}] clearance "
+                    f"is {clearance:.1f} NM; requires {SUBMARINE_CLEARANCE_NM[0]:.1f}"
+                    f"-{SUBMARINE_CLEARANCE_NM[1]:.1f} NM"
+                )
+        elif clearance < MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM:
+            report.error(
+                f"{mission_path.name}: deployment zone has only {clearance:.1f} NM "
+                f"minimum clearance from initial hostile unit [{target_name}]; "
+                f"requires at least {MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM:.1f} NM"
+            )
+        return clearance
+
+    for section_name, values in sections.items():
+        if re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", section_name):
+            positions = nm_positions(values.get("RelativePositionInNM", ""))
+            if not positions:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: missing or invalid initial "
+                    "RelativePositionInNM for deployment-clearance validation"
+                )
+                continue
+            east, north = positions[0]
+            latitude = map_lat + north / 60
+            longitude = map_lon + east / map_longitude_scale
+            check_target(section_name, latitude, longitude)
+        elif re.fullmatch(r"Taskforce2LandUnit\d+", section_name):
+            position = values.get("GeoPosition", "").split(",")
+            latitude = as_float(position[0]) if len(position) >= 2 else None
+            longitude = as_float(position[1]) if len(position) >= 2 else None
+            if latitude is None or longitude is None:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: missing or invalid initial "
+                    "GeoPosition for deployment-clearance validation"
+                )
+                continue
+            clearance = check_target(section_name, latitude, longitude)
+            unit_id = values.get("Type", "")
+            if unit_id not in coastal_types:
+                continue
+            reference = values.get("VariantReference", "")
+            cache_key = (unit_id, reference)
+            if cache_key not in coastal_ranges:
+                coastal_ranges[cache_key] = resolve_land_unit_weapon_range_nm(
+                    unit_id,
+                    reference,
+                    inventory,
+                    root.parent / "original" / "ammunition",
+                    report,
+                    f"{mission_path.name} [{section_name}]",
+                )
+            max_range = coastal_ranges[cache_key]
+            if max_range is not None and clearance <= max_range:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: deployment zone is not "
+                    f"verifiably beyond its configured {max_range:.1f} NM maximum weapon range "
+                    f"(nearest-edge clearance lower bound {clearance:.1f} NM)"
+                )
+
+
+def check_soviet_required_kills(
+    mission_number: int,
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    inventory: dict[tuple[str, str], list[dict[str, str]]],
+    report: Report,
+) -> None:
+    if not 3 <= mission_number <= 10:
+        return
+    soviet_ships = {
+        name: values
+        for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2Vessel\d+", name)
+        and values.get("Nation", "").casefold() == "soviet"
+    }
+    if not 2 <= len(soviet_ships) <= 3:
+        report.error(
+            f"{mission_path.name}: expected 2-3 Soviet-aligned hostile ships, "
+            f"found {len(soviet_ships)}"
+        )
+    for section_name, values in soviet_ships.items():
+        unit_id = values.get("Type", "")
+        reference = values.get("VariantReference", "")
+        matches = inventory.get((unit_id, reference), [])
+        eligible = [
+            row for row in matches
+            if row.get("nation", "").casefold() == "soviet"
+            and row.get("date_screen") == "2005 in stated range"
+            and Path(row.get("variant_file", "")).is_file()
+            and any(
+                Path(source_path).is_file()
+                for source in re.split(r"[;|]", row.get("unit_definition_sources", ""))
+                for provider, separator, source_path in [source.strip().partition(":")]
+                if separator and provider
+            )
+        ]
+        if not eligible:
+            report.error(
+                f"{mission_path.name} [{section_name}]: {unit_id} / {reference} "
+                "is not indexed as a Soviet variant available in 2005"
+            )
+
+    required_targets = required_destroyed_targets_in_victory_chain(sections)
+    for section_name in sorted(soviet_ships):
+        if section_name not in required_targets:
+            report.error(
+                f"{mission_path.name} [{section_name}]: Soviet hostile ship is not "
+                "guaranteed as a required UnitDestroyed target in the player victory chain"
+            )
+
+
+def check_late_defensive_ecm(
+    mission_number: int,
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    root: Path,
+    report: Report,
+) -> None:
+    if mission_number not in (9, 10):
+        return
+    equipped = any(
+        re.fullmatch(r"Taskforce2Vessel\d+", name)
+        and values.get("Type") == "wp_em_sovremenny"
+        and values.get("Nation") == "Soviet"
+        and values.get("Disabled", "").casefold() != "true"
+        for name, values in sections.items()
+    )
+    if not equipped:
+        report.error(f"{mission_path.name}: no active Soviet ECM-equipped Sovremenny")
+        return
+    original = root.parent / "original"
+    vessel = read_asset_sections(original / "vessels" / "wp_em_sovremenny.ini")
+    sensors = read_asset_sections(original / "systems" / "sensors.ini")
+    if vessel is None or sensors is None:
+        report.error(f"{mission_path.name}: cannot read Sovremenny ECM asset definitions")
+        return
+    installed = any(
+        re.fullmatch(r"SensorSystem\d+", name)
+        and values.get("Type") == "ECM"
+        and values.get("SystemName") == "Start_ECM"
+        for name, values in vessel.items()
+    )
+    jammer = sensors.get("Start_ECM", {})
+    if not installed or jammer.get("Kind") != "ECM" or jammer.get("Type") not in {"Defensive", "Universal"}:
+        report.error(f"{mission_path.name}: Sovremenny defensive ECM is not resolved in installed assets")
+
+
+def check_air_operations(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    terrain: bytes | None,
+    report: Report,
+) -> None:
+    env = sections.get("Environment", {})
+    map_lat = as_float(env.get("MapCenterLatitude"))
+    map_lon = as_float(env.get("MapCenterLongitude"))
+    zone = sections.get("Zone_Deployment", {})
+    zone_point = zone.get("GeoPoint", "").split(",")
+    zone_lat = as_float(zone_point[0]) if len(zone_point) >= 2 else None
+    zone_lon = as_float(zone_point[1]) if len(zone_point) >= 2 else None
+    width, height = as_float(zone.get("WidthNm")), as_float(zone.get("HeightNm"))
+    anchor = nm_positions(sections.get("Taskforce1Vessel1", {}).get("RelativePositionInNM", ""))
+    if None in (map_lat, map_lon, zone_lat, zone_lon, width, height) or not anchor:
+        report.error(f"{mission_path.name}: cannot validate air operations geometry")
+        return
+    longitude_scale = 60 * math.cos(math.radians(map_lat))
+    if longitude_scale <= 0 or width <= 0 or height <= 0:
+        report.error(f"{mission_path.name}: invalid air operations geometry")
+        return
+
+    awacs = [values for name, values in sections.items()
+             if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+             and values.get("Type") == "plaaf_kj100a"]
+    escorts = [values for name, values in sections.items()
+               if re.fullmatch(r"Taskforce2Vessel\d+", name)
+               and values.get("Type") == "plan_type_052b_2004"]
+    if len(awacs) != 1 or len(escorts) != 1:
+        report.error(f"{mission_path.name}: expected one AWACS and one Type 052B escort")
+    else:
+        flight = awacs[0]
+        patrol = nm_positions(flight.get("RelativePositionInNM", ""))
+        patrol += nm_positions(flight.get("Waypoints", ""))
+        ship = nm_positions(escorts[0].get("RelativePositionInNM", ""))
+        altitude_fields = [entry.split(",")[1] for entry in
+                           (flight.get("RelativePositionInNM", "") + "|" +
+                            flight.get("Waypoints", "")).split("|")
+                           if len(entry.split(",")) >= 3]
+        patrol_altitudes = [as_float(value) for value in altitude_fields]
+        if (len(patrol) < 3 or not ship or not flight.get("Waypoints", "").endswith("|Loop")
+                or len(patrol_altitudes) != len(patrol)
+                or any(altitude is None or not 16 <= altitude <= 82000 for altitude in patrol_altitudes)
+                or escorts[0].get("RadarsActive") != "True"
+                or escorts[0].get("WeaponStatus") != "Free"
+                or escorts[0].get("Waypoints") or escorts[0].get("Telegraph") != "0"):
+            report.error(f"{mission_path.name}: invalid AWACS patrol or stationary escort")
+        else:
+            for start, end in zip(patrol, patrol[1:]):
+                samples = max(1, math.ceil(math.dist(start, end)))
+                for step in range(samples + 1):
+                    fraction = step / samples
+                    east = start[0] + (end[0] - start[0]) * fraction
+                    north = start[1] + (end[1] - start[1]) * fraction
+                    clearance = minimum_distance_to_deployment_zone_nm(
+                        zone_lat, zone_lon, width, height,
+                        map_lat + north / 60, map_lon + east / longitude_scale,
+                    )
+                    if clearance is None or clearance < AWACS_CLEARANCE_NM:
+                        report.error(f"{mission_path.name}: AWACS patrol violates {AWACS_CLEARANCE_NM:g} NM standoff")
+                        break
+                    if math.dist((east, north), ship[0]) > AWACS_ESCORT_RANGE_NM:
+                        report.error(f"{mission_path.name}: AWACS patrol exceeds escort SAM range")
+                        break
+
+    waves = [(values.get("Condition_Condition1_Time", ""), values.get("Action_Units", ""))
+             for name, values in sections.items()
+             if TRIGGER_RE.match(name)
+             and values.get("Condition_Condition1_Type") == "Time"
+             and values.get("Action_SetEnabledStatus") == "True"]
+    times = [as_int(time, -1) for time, _ in waves]
+    bearings: list[float] = []
+    altitudes: set[float] = set()
+    if len(waves) < 3 or len(set(times)) != len(times) or any(time < 0 for time in times):
+        report.error(f"{mission_path.name}: staged aircraft waves lack distinct activation times")
+    for _, names in waves:
+        first_bearing = None
+        for name in names.split(","):
+            unit = sections.get(name.strip(), {})
+            start = nm_positions(unit.get("RelativePositionInNM", ""))
+            route = nm_positions(unit.get("Waypoints", ""))
+            fields = unit.get("RelativePositionInNM", "").split(",")
+            altitude = as_float(fields[1]) if len(fields) >= 3 else None
+            if not start or not route or altitude is None:
+                report.error(f"{mission_path.name} [{name}]: invalid air-wave position, altitude or route")
+                continue
+            altitudes.add(altitude)
+            if first_bearing is None:
+                first_bearing = math.degrees(math.atan2(start[0][0] - anchor[0][0],
+                                                        start[0][1] - anchor[0][1])) % 360
+            if math.dist(route[0], anchor[0]) >= math.dist(start[0], anchor[0]):
+                report.error(f"{mission_path.name} [{name}]: air-wave route does not approach the player")
+            if terrain is not None:
+                samples = max(1, math.ceil(math.dist(start[0], route[0]) / 2))
+                for step in range(samples + 1):
+                    fraction = step / samples
+                    east = start[0][0] + (route[0][0] - start[0][0]) * fraction
+                    north = start[0][1] + (route[0][1] - start[0][1]) * fraction
+                    elevation = lowres_elevation(terrain, map_lat + north / 60, map_lon + east / longitude_scale)
+                    if elevation is None or altitude < elevation * 3.28084 + 1000:
+                        report.error(f"{mission_path.name} [{name}]: air-wave route lacks terrain clearance")
+                        break
+        if first_bearing is not None:
+            bearings.append(first_bearing)
+    if (len(altitudes) < 3 or len(bearings) < 3
+            or not any(all(abs((a - b + 180) % 360 - 180) >= 30
+                           for a, b in ((bearings[i], bearings[j]), (bearings[i], bearings[k]),
+                                        (bearings[j], bearings[k])))
+                       for i in range(len(bearings)) for j in range(i + 1, len(bearings))
+                       for k in range(j + 1, len(bearings)))):
+        report.error(f"{mission_path.name}: air waves require three separated bearings and altitudes")
+
+
 def check_surface_terrain(
     mission_path: Path,
     sections: dict[str, dict[str, str]],
@@ -685,7 +1289,28 @@ def check_surface_terrain(
         return
     longitude_scale = 60 * math.cos(math.radians(center_lat))
     for section_name, values in sections.items():
-        if re.fullmatch(r"(?:Taskforce[12]|Neutral)Vessel\d+", section_name):
+        if re.fullmatch(r"Taskforce2Submarine\d+", section_name):
+            positions = nm_positions(values.get("RelativePositionInNM", ""))
+            positions += nm_positions(values.get("Waypoints", ""))
+            if len(positions) < 2:
+                report.error(f"{mission_path.name} [{section_name}]: missing submarine start or route")
+                continue
+            for start, end in zip(positions, positions[1:]):
+                samples = max(1, math.ceil(math.dist(start, end) * 2))
+                for step in range(samples + 1):
+                    fraction = step / samples
+                    east = start[0] + (end[0] - start[0]) * fraction
+                    north = start[1] + (end[1] - start[1]) * fraction
+                    elevation = lowres_elevation(
+                        terrain, center_lat + north / 60, center_lon + east / longitude_scale
+                    )
+                    if elevation is None or elevation > -20:
+                        report.error(
+                            f"{mission_path.name} [{section_name}]: submarine route samples "
+                            f"outside terrain or water shallower than 20 m ({elevation})"
+                        )
+                        break
+        elif re.fullmatch(r"(?:Taskforce[12]|Neutral)Vessel\d+", section_name):
             for field in ("RelativePositionInNM", "Waypoints"):
                 raw_position = values.get(field, "")
                 if not raw_position:
@@ -1043,6 +1668,31 @@ def check_roster(
             f"(roster={sorted(expected_air)}, missions={sorted(actual_air)})"
         )
 
+    expected_aircraft_counts = {
+        1: {"pla_j-7c": 4, "plaaf_kj100a": 1},
+        2: {"pla_j-7c": 6, "plaaf_kj100a": 1},
+        3: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_kj100a": 1},
+        4: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_kj100a": 1},
+        5: {"pla_j-7c": 4, "plaaf_kj100a": 1},
+        6: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_kj100a": 1},
+        7: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_kj100a": 1},
+        8: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
+        9: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
+        10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4, "plaaf_kj100a": 1},
+    }
+    for number, _, _ in mission_entries:
+        sections = mission_sections.get(number, {})
+        actual_counts: dict[str, int] = {}
+        for name, values in sections.items():
+            if re.fullmatch(r"Taskforce2Aircraft\d+", name):
+                unit_id = values.get("Type", "").strip()
+                actual_counts[unit_id] = actual_counts.get(unit_id, 0) + 1
+        if actual_counts != expected_aircraft_counts.get(number, {}):
+            report.error(
+                f"mission {number}: enemy aircraft composition does not match the authored plan "
+                f"(expected={expected_aircraft_counts.get(number, {})}, actual={actual_counts})"
+            )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1106,7 +1756,14 @@ def main() -> int:
                 f"found {mission_difficulty}"
             )
         check_surface_terrain(mission_path, sections, terrain, report)
+        check_air_operations(mission_path, sections, terrain, report)
+        check_late_defensive_ecm(number, mission_path, sections, root, report)
         check_coastal_defense(number, mission_path, sections, inventory, report)
+        check_deployment_assignment(mission_path, sections, campaign_values, report)
+        check_deployment_clearance(mission_path, sections, inventory, root, report)
+        check_soviet_required_kills(
+            number, mission_path, sections, inventory, report
+        )
         parsed_missions[number] = sections
         if digest in fingerprints:
             report.error(f"{mission_path.name}: duplicate mission content with {fingerprints[digest]}")

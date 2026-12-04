@@ -6,12 +6,13 @@
     <LineBreak/><LineBreak/>SITUATION
     <LineBreak/>A coalition reinforcement corridor in the Yellow Sea approaches near Qingdao is under threat from a North Sea Fleet attack. A notional local group includes a Cross Slot radar, an HY-2 launcher, a Soviet SA-2/HQ-2 gameplay proxy and Type 65 AAA.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Protect the corridor and destroy the designated Chinese surface attackers. Avoid engaging neutral ships or civilian aircraft.
+    <LineBreak/>Send at least one surviving coalition surface ship to the corridor exit and destroy the designated Chinese surface attackers, in either order. The transport is optional traffic; losing all coalition surface vessels fails the mission. Avoid engaging other neutral ships or civilian aircraft.
+    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions. In addition to the PLAN targets stated above, all 2 Soviet-aligned warships are required kills.
     <LineBreak/><LineBreak/>PLANNING
     <LineBreak/>Additional PLAN warships may be present; only designated ships are required kills.
     <LineBreak/>Airbase preparation is configured at Tsuiki (assumed coalition access); aircraft availability, range, launch and recovery require in-game verification.
     <LineBreak/>The radar/missile limits are file values; detection, cueing, acquisition, firing, China override, exact site/readiness and terrain placement are unverified. These are not exact historical battery claims, and land units are not required kills. Map outlines labelled Estimated are planning aids, not engine-enforced boundaries.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines use initial mission placements with a 3 nm graphic margin; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines estimate the initial Chinese and Soviet-aligned surface groups; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>

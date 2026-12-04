@@ -82,6 +82,8 @@ Implemented in [`campaigns/pacific-shield/enemy_theater_roster.ini`](campaigns/p
 
 `plaaf_j-10a`'s squadron file has no stated date; it is used based on the real J-10A's historical 2003-2005 PLAAF introduction, not mod metadata.
 
+The four-mission order-of-battle table above is an earlier design draft. The active ten-mission campaign instead uses the varied J-7C/H-6D packages and introduces PLAAF J-10As in Missions 8-10; see [`ten-mission-operational-design.md`](ten-mission-operational-design.md) and [`enemy-forces-by-mission.md`](enemy-forces-by-mission.md) for the current authored order of battle.
+
 ## Rules of engagement and mission outcomes
 
 - Mix neutral and enemy contacts. Players must identify contacts before firing; neutral traffic should be meaningful rather than decorative. Enemy forces operate weapons-free against the player, subject to the game's actual AI and trigger behavior.

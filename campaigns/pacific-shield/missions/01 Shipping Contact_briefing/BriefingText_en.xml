@@ -7,11 +7,12 @@
     <LineBreak/>A coalition patrol is monitoring shipping near Hainan amid escalating Chinese interceptions. Hostile surface contacts may approach from more than one direction; one notional Chinese Cross Slot surface-surveillance radar is represented ashore.
     <LineBreak/><LineBreak/>MISSION
     <LineBreak/>Identify contacts and destroy both Chinese surface attackers. Protect the task force and avoid engaging neutral ships or civilian aircraft.
+    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
     <LineBreak/><LineBreak/>PLANNING
     <LineBreak/>Additional PLAN warships may be present; only designated ships are required kills.
     <LineBreak/>Airbase preparation is configured at Clark (assumed coalition access); aircraft availability, range, launch and recovery require in-game verification.
     <LineBreak/>The radar's configured 80 km maximum does not verify detection or cueing; its position is not an exact historical battery claim. Map outlines labelled Estimated are planning aids, not exact positions or confirmed detection/range boundaries. The mission fails if all coalition surface vessels are destroyed.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines use initial mission placements with a 3 nm graphic margin; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines estimate the initial Chinese and Soviet-aligned surface groups; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
