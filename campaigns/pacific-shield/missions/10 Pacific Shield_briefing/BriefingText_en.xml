@@ -1,0 +1,19 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 10. PACIFIC SHIELD
+    <LineBreak/>10 November 2005
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>A major Chinese surface force is defending the Zhejiang coastal approaches, supported by hostile aircraft and a submarine. A larger notional coastal group is also represented: two Cross Slot radars, three HY-2 launchers, an SA-2/HQ-2 gameplay proxy, and Type 65 AAA. Neutral ships and civilian aircraft are present.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Find and destroy all six Chinese surface combatants. Coastal land units are not required kills; the submarine and aircraft are also not required kills. The mission fails if all coalition surface vessels are lost.
+    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions. In addition to the PLAN targets stated above, all 3 Soviet-aligned warships are required kills.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Some enemy ships carry electronic countermeasures; whether their crews use jamming is unverified.
+    <LineBreak/>Additional PLAN warships may be present; only designated ships are required kills.
+    <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
+    <LineBreak/>Deploy within the marked area and identify contacts before engaging. The land-unit locations are not exact historical battery claims. The files list an 80 km radar maximum and 50 nm HY-2 maximum launch range, but detection, cueing, target acquisition, firing, faction override, and terrain placement are unverified. Estimated ship and system outlines are planning aids, not exact positions or engine-enforced boundaries. Enemy aircraft are finite pre-positioned flights, not recurring sorties. No aircraft or submarine is required for victory; airbase launch and purchased-submarine persistence are unverified.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines estimate the initial Chinese and Soviet-aligned surface groups; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+  </TextBlock>
+</Grid>
