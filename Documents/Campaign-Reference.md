@@ -1,0 +1,282 @@
+# Pacific Shield Campaign Reference
+
+This is an evidence-led compatibility draft. `[DOCUMENTED]` means supported by an external historical source or repository source; `[FILE]` means the local game or Workshop definition was inspected; `[RUNTIME]` means observed in Sea Power; `[UNKNOWN]` means not yet verified.
+
+## Evidence and selection rules
+
+- [FILE] The campaign inventory is `../Unit-Inventory.csv`; variant dates are screening evidence, not a complete historical validation.
+- [UNKNOWN] Effective load order and runtime asset resolution require a game launch.
+- [FILE] Default weapon systems and referenced ammunition have now been traced for the active player and enemy naval units; configured ranges are catalogued below. Their runtime behavior remains [UNKNOWN]. Other sensors and aircraft loadouts still require per-unit or runtime verification.
+- [UNKNOWN] No selected asset below has runtime confirmation.
+- Static date warnings are explicit: selected coastal radar/launcher/AAA variants have no inventory service dates, so their 2005 suitability is qualified in [Campaign-Design.md](Campaign-Design.md); generic fishing-boat variants and the friendly airfield unit also have no inventory dates. Type 054 mod metadata starts in 2005, while independent commissioning dates place both selected hulls in service before their authored mission dates.
+- [DOCUMENTED] Historical framing and citations are retained in [the 2005 source of truth](sea_power_2005_campaign_source_of_truth.md).
+
+## Selected coalition player assets
+
+| Category | Exact unit ID / provider | 2005 status | Sensors / weapons / loadouts | Evidence |
+|---|---|---|---|---|
+| Carrier | `usn_cv_kitty_hawk` / base game, Variant1 | The variant is stated 1983-2009. Kitty Hawk was forward-deployed to Yokosuka in 2005. | [FILE] Hull weapon fit is in the naval inventory below; embarked-aircraft stores and loadouts remain [UNKNOWN]. | [DOCUMENTED] KITTY HAWK service history; [FILE] variant and base provider. |
+| Cruiser | `usn_cg_bunker_hill_vls_2004` / Euromod Modern US Navy, Variants1-3 | Variant file states 2004-2014. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] variant/provider; [UNKNOWN] 2005 tactical fit. |
+| Destroyer | `usn_ddg_burke_f1_052_early` / Euromod Modern US Navy, Variants2-4 | Mod variants state 1991/1993/1994-open. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; roster price 190. | [FILE] variant/provider; campaign price override. |
+| Destroyer | `usn_ddg_burke_f1_054_early` / Euromod Modern US Navy, Variants4/8/12 | Mod variant dates cover 2005. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; roster price 195. | [FILE] variant/provider. |
+| Destroyer | `usn_ddg_burke_f2_072_early` / Euromod Modern US Navy, Variants1/3/5 | Mod variant dates cover 2005. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; roster price 210. | [FILE] variant/provider. |
+| Destroyer | `usn_dd_spruance_vls_lamps-3` / Euromod Modern US Navy, Variants1/3/5 | Mod dates require per-variant check. | [FILE] Weapon-system and magazine references do not fully match in the inspected Default fit; see the inventory caveat below. LAMPS fit remains [UNKNOWN]. Roster price 165. | [FILE] screening only. |
+| Frigate | `usn_ffg_ohp_longhull_sh60b` / Euromod Modern US Navy, Variants1/4/8 | Variant dates cover 2005. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; SH-60B fit remains [UNKNOWN]. Roster price 140. | [FILE] variant/provider. |
+| Amphibious | `usn_lha_tarawa_y2k`, Variant3 / `usn_lhd_wasp_early`, Variant7 | Mod variants require commissioning/configuration verification. | [FILE] Default hull weapon fits and configured ammunition ranges are in the naval inventory below; embarked aircraft and stores remain [UNKNOWN]. Roster prices 380/400. | [FILE] screening only. |
+| SSN | `usn_ssn_los_angeles_flt2_90`, Variants1/3 | Dates cover 2005. | [FILE] Default tube/VLS ammunition references and configured ranges are in the naval inventory below; roster price 210. | [FILE] |
+| SSN | `usn_ssn_los_angeles_flt3_90`, Variants9/12 | Dates cover 2005. | [FILE] Default tube/VLS ammunition references and configured ranges are in the naval inventory below; roster price 215. | [FILE] |
+| SSN | `usn_ssn_virginia_block1`, Variant1 | Entered service in 2004. | [FILE] Default weapon references and configured ranges, including date-based ammunition mappings, are in the naval inventory below; roster price 260. | [DOCUMENTED] service-era basis; [FILE] provider. |
+| JMSDF | `jmsdf_ddg_tachikaze_84`, `jmsdf_ddh_haruna`, `jmsdf_dd_hatsuyuki` | Base-game variants require per-variant 2005 check. | [FILE] Default hull weapon fits and configured ammunition ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] |
+| JMSDF submarine | `jmsdf_ss_yushio`, Variants8-10 | Per-variant 2005 fit must be checked. | [FILE] Default tube ammunition references and configured ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] |
+| RAN frigate | `ran_ffg_adelaide_shorthull`, Variants2/3 | Only this RAN hull class screened to 2005; [UNKNOWN] exact refit/configuration. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; sensors and Seahawk fit remain [UNKNOWN]. | [FILE] and [ASSESSMENT]. |
+| Helicopter | `usn_sh-60b_late`, Squadron1/4/8 / `usmc_ah-1w_late`, Squadron1 | Mod asset dates require per-squadron verification. | [UNKNOWN] weapons and quantity. Roster prices 25/22. | [FILE] |
+| Aircraft | `usn_fa-18c(n)`, `usn_fa-18f`, `usn_fa-18e`, Squadrons1-2 | F/A-18E is a 1999 entry; F/A-18C(N)/F and exact 2005 fits remain [UNKNOWN]. | [UNKNOWN] loadout variants, stores and squadron size. Roster prices 40/48/50. | [FILE] + [ASSESSMENT]. |
+| Aircraft | `usn_p-3c`, `usn_s-3a`, `usn_e-2c`, `usn_ea-6b` | File end dates do not reflect every real-world front-line retirement. | [UNKNOWN] exact in-game stores and 2005 availability. | [ASSESSMENT]; service facts from historical knowledge. |
+
+## Selected Chinese and land assets
+
+| Category | Exact unit ID / provider | 2005 status | Weapons / effect | Evidence |
+|---|---|---|---|---|
+| Frigate | `plan_type_053h3_p1` / PLAN, Variants1-4 | Local variant files state 1999 start dates and identify hulls 521-524. Later variants 5/6 carry 2005 start dates and are not used. | [FILE] Default missile, gun, rocket and ammunition ranges are in the naval inventory below; runtime detection and engagement remain [UNKNOWN]. | [FILE] local variant metadata; not independent hull-history proof. |
+| Frigate | `plan_ff_jianghu2` / base game, Variants1/2 | Local variant metadata states 1982/1983 starts. | [FILE] Default missile, rocket, gun and ammunition ranges are in the naval inventory below; runtime behavior remains [UNKNOWN]. | [FILE] local variant metadata. |
+| Frigate | `plan_type_054_p1` / PLAN, Variant1 = hull 525 Ma'anshan; Variant2 = hull 526 Wenzhou | Commissioned 18 Feb 2005 and 26 Sep 2005 respectively; both are used only after those dates. | [FILE] Default missile, torpedo, rocket, gun and ammunition ranges are in the naval inventory below; no assumption of post-2005 weapons. | [FILE] hull number mapping; [DOCUMENTED] [SeaForces Type 054 class record](https://seaforces.org/marint/China-Navy-PLAN/Frigates/Type-054-Jiangkai-I-class.htm). |
+| Destroyer | `plan_type_052b_2004` / PLAN, Variant1 | Local inventory states 2004-2018; used as a fixed air-defense escort in every mission. | [FILE] Default missile, torpedo, rocket, gun and ammunition ranges are in the naval inventory below; runtime detection and engagement remain [UNKNOWN]. | [FILE] local variant metadata; no independent ship-history validation. |
+| Destroyer candidate, excluded | `plan_type_052c` / PLAN, Variant5 = hull 170 Lanzhou; Variant6 = hull 171 Haikou | Local mod metadata labels both 2005+. SeaForces dates hull 170 to 18 Oct 2005 and hull 171 to 26 Dec 2005; another source gives hull 170 as commissioned in 2004. Neither variant is used because the dates conflict and hull 171 postdates the campaign. | [UNKNOWN] effective fit; avoid treating mod year labels as proof of operational availability. | [FILE] local variant mapping; [DOCUMENTED] [SeaForces Type 052C record](https://seaforces.org/marint/China-Navy-PLAN/Destroyers/Type-052C-Luyang-II-class-DDG.htm), [GlobalMil account](https://www.globalmil.com/military/navy/china/destroyers/2016/0403/327.html). |
+| Destroyer candidate, excluded | `plan_956em_2005` / PLAN, Variant1 includes hull 138 Taizhou | Taizhou was commissioned 15 Feb 2006, after all campaign missions. | [UNKNOWN] weapons and sensors. | [FILE] local variant mapping; [DOCUMENTED] [SeaForces Project 956EM record](https://seaforces.org/marint/China-Navy-PLAN/Destroyers/Hangzhou-class-DDG.htm). |
+| SSN | `plan_ssn_han` / base game, Variants1/3 | Variant1 states 1974-2013 and Variant3 1984-2023. | [FILE] Default Yu-3/Yu-4 torpedo ammunition and configured launch ranges are in the naval inventory below; runtime fit and behavior remain [UNKNOWN]. | [FILE] local variant metadata. |
+| Fighter | `pla_j-7c` / base game, Squadron1 | Local inventory identifies Squadron1 as China and states a 1989 start; other national squadrons are excluded. | [UNKNOWN] exact stores and 2005 fit. | [FILE] local inventory. |
+| Maritime strike aircraft | `pla_h-6d` / base game, Squadron1 | Inventory states a 1980 start. | Missions use the `AntiShip` loadout; exact stores and performance are [UNKNOWN]. | [FILE] local inventory and mission INIs. |
+| Reconnaissance aircraft | `plaaf_kj100a` / Red Storm Arsenal (`3413868677`), Squadron1 | Inventory states a 2001 start. | Missions use `Recon`; exact stores and runtime support are [UNKNOWN]. | [FILE] provider and date in local inventory; mission INIs. |
+| Fighter | `plaaf_j-10a` / Modern PLAAF Systems (`3812111085`), Squadron1 | The inventory has no squadron service date. Its use from Mission 8 is a campaign-era assessment, not a date established by the mod file. | Missions use `AirToAir`, `AirToAirIntercept` and `Strike`; exact stores and runtime behavior are [UNKNOWN]. | [FILE] provider in inventory; [ASSESSMENT] timing in the design. |
+| Soviet/Russian surface ships | `wp_bpk_udaloy` Variant2, `wp_em_sovremenny` Variant6, `wp_rkr_slava` Variant1 / base game | Inventory date ranges include 2005 for the variants selected. Their appearance in this fictional 2005 campaign is an alternate-history force choice, not a claim about a real Soviet state or deployment. | [FILE] Default missile, torpedo, rocket, gun and ammunition ranges are in the naval inventory below. `Start_ECM` is authored on the Sovremenny in Missions 9-10; activation/effectiveness remain [UNKNOWN]. | [FILE] local variant metadata and mission INIs; [ASSESSMENT] scenario premise. |
+| Friendly land asset | `airfield_small_1`, Variant1 / base game | Friendly airfield-preparation asset in all ten missions; Kadena is a protected objective in Mission 8. | [UNKNOWN] airbase launch, preparation, recovery and damage-trigger behavior. | [FILE] mission and inventory; [UNKNOWN] runtime. |
+| Coastal radar | `wp_cross_slot`, Variant1 / base game | Notional Chinese sites in Missions 1-7, 9 and 10; no exact historical battery coordinates are claimed. | [FILE] `Cross_Slot` is a surface-search radar with 80 km configured range and data link. [UNKNOWN] actual detection, cueing, and target sharing. | [FILE] definition and Chinese variant; [ASSESSMENT] plausible 2005 use; see [Campaign Design](Campaign-Design.md). |
+| Coastal missile | `pla_hy-2_launcher`, Variant1 / base game | Notional launchers in Missions 3, 4, 6, 7, 9 and 10; the system predates 2005. | [FILE] four `plan_hy-2` rounds per platform; ammunition FOC 1985, 50 nm maximum launch range, 15 nm active seeker. [UNKNOWN] detection, cueing, target acquisition, launch, effective range, reload. | [DOCUMENTED] legacy HY-series capability; [FILE] config; no exact site is claimed. |
+| SAM proxy | `wp_sam_site_sa-2`, Variant1 / base game, Missions 4, 6, 7, 9 and 10 `Nation=China` override | Soviet SA-2 definition used only as a stand-in for China's legacy HQ-2 layer. | [FILE] P-18 search and Fan Song E fire-control sensors with `wp_sa-2` ammunition. [UNKNOWN] faction override, acquisition, firing and terrain. Not an exact HQ-2 asset. | [DOCUMENTED] HQ-2 was in China's 2005 air-defence picture; [FILE] proxy definition. |
+| Point defence | `pla_aaa_type65`, Variant1 / base game | Notional local units in Missions 2-4, 6, 7, 9 and 10; exact 2005 availability/site unknown. | [FILE] two 37 mm guns, 1,200 rounds, configured 3,500 m ammunition range. [UNKNOWN] target acquisition and engagement. | [FILE] Chinese variant and definition; [ASSESSMENT] legacy local point-defence representation only. |
+| Air candidates, excluded | `pla_f-5`, `pla_j-7c` non-Chinese squadrons, `pla_z-8` | Not used in the active Chinese enemy order of battle. | Not applicable. | [FILE] local nationality/variant screening; no active mission reference. |
+| Excluded coastal missile | `pla_yj-62_tel`, Workshop `3733719765` | Excluded: ammunition file gives IOC 2010 / FOC 2015. HY-3 is also excluded because inspected game text says it was not adopted. | Not used. | [FILE] post-2005 date or unsupported adoption. |
+| Unselected SAMs | FM-90, S-300PMU-1 / `wp_sam_site_sa-10`, later HQ-series | No exact Chinese in-game variant and 2005 fit were established for a suitable short-range SAM. `wp_sam_site_sa-10` uses `wp_sa-n-6`, so it is not treated as an exact S-300PMU-1 representation. | Not used. | [UNKNOWN] local fit or exact correspondence; no blanket coverage is implied. |
+
+## Naval weapon inventory and configured ranges
+
+Static inventory of the default weapon fit for each naval unit in the player roster or fixed enemy order of battle. Each row is one weapon/ammunition type to make the fit easier to scan.
+
+- Selected variants map to the `Default` loadout. Ammunition IDs come from each unit's weapon and magazine definitions.
+- In the tables, `V` means Variant (for example, `V1-3` means Variants 1 through 3).
+- Missile and torpedo `MaxLaunchRange` values are authored in NM. Gun and CIWS `MaxRange` values are authored in meters and converted at 1 NM = 1,852 m; these are projectile travel ranges, not practical engagement radii.
+- Torpedoes without `MaxLaunchRange` show their configured `SpeedSettingRanges` as run distance, not launch radius.
+- `Not specified` means no explicit maximum is present in the local ammunition definition. If installed copies conflict, both values are listed; runtime asset resolution is unknown.
+- Magazine entries can offer multiple ammunition choices; the table does not imply they are all carried simultaneously. Alternate selectable loadouts, aircraft stores and countermeasures are not included.
+
+### Coalition naval units
+
+| Unit / selected variants | Weapon | Type / role | Ammunition ID | Range / NM |
+|---|---|---|---|---|
+| `usn_cv_kitty_hawk` / V1 | RIM-7M Sea Sparrow | Missile / SAM | `usn_rim-7m` | 10 |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | RIM-66M-5 | Missile / SAM | `usn_rim-66m-5` | Not specified |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | RIM-162A ESSM | Missile / SAM | `usn_rim-162a` | 27 |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | RGM-109E Tomahawk | Missile / land attack | `usn_rgm-109e` | 950 |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | RUM-139C ASROC | Missile / ASW | `usn_rum-139c` | 16 |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | RGM-84D Harpoon | Missile / anti-ship | `usn_rgm-84d` | 80 |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | MK54 | Torpedo | `usn_mk54_ship` | 12 max launch (Red Storm Arsenal); 4.9 max launch / 5.5, 4.9 run (Main Pack) |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | 127 mm gun | Gun | `usn_cal_127mm_54` | 12.96 projectile range |
+| `usn_cg_bunker_hill_vls_2004` / V1-3 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_ddg_burke_f1_052_early` / V2-4 | MK45 127 mm gun | Gun | `usn_cal_127mm_54` | 12.96 projectile range |
+| `usn_ddg_burke_f1_052_early` / V2-4 | RIM-66H SM-2 | Missile / SAM | `usn_rim-66h` | 90 (base game); no max (Main Pack) |
+| `usn_ddg_burke_f1_052_early` / V2-4 | RUM-139A ASROC | Missile / ASW | `usn_rum-139a` | 12 (base game); 13 (Main Pack) |
+| `usn_ddg_burke_f1_052_early` / V2-4 | RGM-109C3 Tomahawk | Missile / land attack | `usn_rgm-109c3` | 875 |
+| `usn_ddg_burke_f1_052_early` / V2-4 | RGM-84D Harpoon | Missile / anti-ship | `usn_rgm-84d` | 80 |
+| `usn_ddg_burke_f1_052_early` / V2-4 | MK46 Mod 5 | Torpedo | `usn_mk46_mod5_ship` | 8 / 5 run range at 30 / 45 kt |
+| `usn_ddg_burke_f1_052_early` / V2-4 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | MK45 127 mm gun | Gun | `usn_cal_127mm_54` | 12.96 projectile range |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | RIM-66H SM-2 | Missile / SAM | `usn_rim-66h` | 90 (base game); no max (Main Pack) |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | RUM-139A ASROC | Missile / ASW | `usn_rum-139a` | 12 (base game); 13 (Main Pack) |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | RGM-109C3 Tomahawk | Missile / land attack | `usn_rgm-109c3` | 875 |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | RGM-84D Harpoon | Missile / anti-ship | `usn_rgm-84d` | 80 |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | MK46 Mod 5 | Torpedo | `usn_mk46_mod5_ship` | 8 / 5 run range at 30 / 45 kt |
+| `usn_ddg_burke_f1_054_early` / V4,8,12 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | MK45 127 mm gun | Gun | `usn_cal_127mm_54` | 12.96 projectile range |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | RIM-156A SM-2ER | Missile / SAM | `usn_rim-156a` | 260 |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | RIM-66M-2 | Missile / SAM | `usn_rim-66m-2` | Not specified |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | RUM-139A ASROC | Missile / ASW | `usn_rum-139a` | 12 (base game); 13 (Main Pack) |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | RGM-109C3 Tomahawk | Missile / land attack | `usn_rgm-109c3` | 875 |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | RGM-84D Harpoon | Missile / anti-ship | `usn_rgm-84d` | 80 |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | MK50 | Torpedo | `usn_mk50_ship` | 8.1 |
+| `usn_ddg_burke_f2_072_early` / V1,3,5 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_dd_spruance_vls_lamps-3` / V1,3,5 | MK15 Block 1 Phalanx | CIWS | Not linked to a local magazine | Not resolved |
+| `usn_ffg_ohp_longhull_sh60b` / V1,4,8 | RIM-66E | Missile / SAM | `usn_rim-66e` | 25 |
+| `usn_ffg_ohp_longhull_sh60b` / V1,4,8 | RGM-84D Harpoon | Missile / anti-ship | `usn_rgm-84d` | 80 |
+| `usn_ffg_ohp_longhull_sh60b` / V1,4,8 | MK46 Mod 5 | Torpedo | `usn_mk46_mod5_ship` | 8 / 5 run range at 30 / 45 kt |
+| `usn_ffg_ohp_longhull_sh60b` / V1,4,8 | 76 mm gun | Gun | `usn_cal_76mm` | 8.64 projectile range |
+| `usn_ffg_ohp_longhull_sh60b` / V1,4,8 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_lha_tarawa_y2k` / V3 | RIM-116A RAM | Missile / point defence | `usn_rim-116a` | 5 |
+| `usn_lha_tarawa_y2k` / V3 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_lhd_wasp_early` / V7 | RIM-116A RAM | Missile / point defence | `usn_rim-116a` | 5 |
+| `usn_lhd_wasp_early` / V7 | RIM-162B ESSM | Missile / SAM | `usn_rim-162b` | Not specified |
+| `usn_lhd_wasp_early` / V7 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `usn_lhd_wasp_early` / V7 | 25 mm MK38 | Gun | `usn_cal_25mm_m2` | 1.30 projectile range |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | RIM-66E | Missile / SAM | `usn_rim-66e` | 25 |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | RGM-84C Harpoon | Missile / anti-ship | `usn_rgm-84c` | 65 |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | RUR-5 ASROC | Missile / ASW | `usn_rur-5` | 6 |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | MK46 Mod 5 | Torpedo | `usn_mk46_mod5_ship` | 8 / 5 run range at 30 / 45 kt |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | MK42 127 mm gun | Gun | `usn_cal_127mm` | 12.42 projectile range |
+| `jmsdf_ddg_tachikaze_84` / V1-2 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `jmsdf_ddh_haruna` / V1-2 | RUR-5 ASROC | Missile / ASW | `usn_rur-5` | 6 |
+| `jmsdf_ddh_haruna` / V1-2 | MK46 | Torpedo | `usn_mk46_ship` | 5 max launch |
+| `jmsdf_ddh_haruna` / V1-2 | MK42 127 mm gun | Gun | `usn_cal_127mm` | 12.42 projectile range |
+| `jmsdf_dd_hatsuyuki` / V3-5 | RIM-7M Sea Sparrow | Missile / SAM | `usn_rim-7m` | 10 |
+| `jmsdf_dd_hatsuyuki` / V3-5 | RGM-84C Harpoon | Missile / anti-ship | `usn_rgm-84c` | 65 |
+| `jmsdf_dd_hatsuyuki` / V3-5 | RUR-5 ASROC | Missile / ASW | `usn_rur-5` | 6 |
+| `jmsdf_dd_hatsuyuki` / V3-5 | MK46 Mod 5 | Torpedo | `usn_mk46_mod5_ship` | 8 / 5 run range at 30 / 45 kt |
+| `jmsdf_dd_hatsuyuki` / V3-5 | 76 mm gun | Gun | `usn_cal_76mm` | 8.64 projectile range |
+| `jmsdf_dd_hatsuyuki` / V3-5 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+| `ran_ffg_adelaide_shorthull` / V2-3 | RIM-66B | Missile / SAM | `usn_rim-66b` | 25 |
+| `ran_ffg_adelaide_shorthull` / V2-3 | RGM-84A Harpoon | Missile / anti-ship | `usn_rgm-84a` | 65 |
+| `ran_ffg_adelaide_shorthull` / V2-3 | MK46 | Torpedo | `usn_mk46_ship` | 5 max launch |
+| `ran_ffg_adelaide_shorthull` / V2-3 | 76 mm gun | Gun | `usn_cal_76mm` | 8.64 projectile range |
+| `ran_ffg_adelaide_shorthull` / V2-3 | 20 mm Phalanx | CIWS | `usn_cal_20mm_apds` | 1.08 projectile range |
+
+**Spruance fit caveat:** the selected Default unit file has two Phalanx weapon-system sections, but their magazine reference is missing. Its VLS, SAM, gun and torpedo magazine sections are not linked to active weapon-system sections, so they are not counted as usable weapons.
+
+### Coalition submarines
+
+| Unit / selected variants | Weapon | Type / role | Ammunition ID | Range / NM |
+|---|---|---|---|---|
+| `usn_ssn_los_angeles_flt2_90` / V1,3 | MK48 Mod 5 | Torpedo | `usn_mk48_5` | 25 / 20 / 14 / 8.5 run range at 28 / 40 / 55 / 65 kt |
+| `usn_ssn_los_angeles_flt2_90` / V1,3 | UGM-84D Harpoon | Missile / anti-ship, tube-launched | `usn_ugm-84d` | 80 |
+| `usn_ssn_los_angeles_flt2_90` / V1,3 | UGM-109B1 Tomahawk | Missile / land attack, tube-launched | `usn_ugm-109b1` | Not specified |
+| `usn_ssn_los_angeles_flt2_90` / V1,3 | UGM-109C3 Tomahawk | Missile / land attack, VLS | `usn_ugm-109c3` | Not specified |
+| `usn_ssn_los_angeles_flt3_90` / V9,12 | MK48 Mod 5 | Torpedo | `usn_mk48_5` | 25 / 20 / 14 / 8.5 run range at 28 / 40 / 55 / 65 kt |
+| `usn_ssn_los_angeles_flt3_90` / V9,12 | UGM-84D Harpoon | Missile / anti-ship, tube-launched | `usn_ugm-84d` | 80 |
+| `usn_ssn_los_angeles_flt3_90` / V9,12 | UGM-109B1 Tomahawk | Missile / land attack, tube-launched | `usn_ugm-109b1` | Not specified |
+| `usn_ssn_los_angeles_flt3_90` / V9,12 | UGM-109C3 Tomahawk | Missile / land attack, VLS | `usn_ugm-109c3` | Not specified |
+| `usn_ssn_virginia_block1` / V1 | MK48-6 | Torpedo | `usn_mk48_6` | 25 / 20 / 14 / 8.5 run range at 28 / 40 / 55 / 65 kt |
+| `usn_ssn_virginia_block1` / V1 | UGM-84G Harpoon | Missile / anti-ship, tube-launched | `usn_ugm-84g` | Not specified |
+| `usn_ssn_virginia_block1` / V1 | UGM-109E Tomahawk | Missile / land attack | `usn_ugm-109e` | Not specified |
+| `jmsdf_ss_yushio` / V8-10 | Type 80 | Torpedo | `jmsdf_type80` | Up to 18 run range |
+| `jmsdf_ss_yushio` / V8-10 | UGM-84A Harpoon | Missile / anti-ship, tube-launched | `usn_ugm-84a` | 65 |
+
+The Virginia's date-based ammunition aliases map the 2005-era default to MK48-6 and UGM-109E; runtime alias resolution is not confirmed. The Type 80 figure is run distance, not launch radius.
+
+### Hostile naval units
+
+| Unit / selected variants | Weapon | Type / role | Ammunition ID | Range / NM |
+|---|---|---|---|---|
+| `plan_type_053h3_p1` / V1-4 | HHQ-7 | Missile / SAM | `plan_hhq-7` | 8.1 |
+| `plan_type_053h3_p1` / V1-4 | YJ-83 | Missile / anti-ship | `plan_yj-83` | 85 |
+| `plan_type_053h3_p1` / V1-4 | FQF-3200N / RGB-81 | ASW rocket | `plan_rgb-81` | 1.73 |
+| `plan_type_053h3_p1` / V1-4 | PJ-33B 100 mm gun | Gun | `plan_cal_100mm_hevt` | 8.10 projectile range |
+| `plan_type_053h3_p1` / V1-4 | PJ-76A 37 mm gun | Gun | `plan_cal_37mm` | 4.59 projectile range |
+| `plan_ff_jianghu2` / V1-2 | HY-1 / SY-1A | Missile / anti-ship | `plan_sy-1a` | 23.6 |
+| `plan_ff_jianghu2` / V1-2 | FQF-1200 | ASW rocket | `plan_type62dc` | 0.783 |
+| `plan_ff_jianghu2` / V1-2 | 100 mm Type 79A gun | Gun | `wp_cal_100mm` | 11.34 projectile range |
+| `plan_ff_jianghu2` / V1-2 | 37 mm Type 61 gun | Gun | `wp_cal_37mm` | 1.89 projectile range |
+| `plan_type_054_p1` / V1-2 | HHQ-7 | Missile / SAM | `plan_hhq-7` | 8.1 |
+| `plan_type_054_p1` / V1-2 | YJ-83 | Missile / anti-ship | `plan_yj-83` | 85 |
+| `plan_type_054_p1` / V1-2 | FQF-3200N / RGB-81 | ASW rocket | `plan_rgb-81` | 1.73 |
+| `plan_type_054_p1` / V1-2 | Yu-7 | Torpedo | `plan_yu-7_ship` | 7.6 / 5 run range at 35 / 43 kt |
+| `plan_type_054_p1` / V1-2 | PJ-87 100 mm gun | Gun | `plan_cal_100mm_hevt` | 8.10 projectile range |
+| `plan_type_054_p1` / V1-2 | PJ-13A 30 mm | CIWS | `pla_cal_apfsds_30mm` | 1.62 projectile range |
+| `plan_type_052b_2004` / V1 | 9M317 / SA-N-7 | Missile / SAM | `plan_9m317` | 27 |
+| `plan_type_052b_2004` / V1 | YJ-83 | Missile / anti-ship | `plan_yj-83` | 85 |
+| `plan_type_052b_2004` / V1 | FQF-3200N / RGB-81 | ASW rocket | `plan_rgb-81` | 1.73 |
+| `plan_type_052b_2004` / V1 | Yu-7 | Torpedo | `plan_yu-7_ship` | 7.6 / 5 run range at 35 / 43 kt |
+| `plan_type_052b_2004` / V1 | PJ-87 100 mm gun | Gun | `plan_cal_100mm_hevt` | 8.10 projectile range |
+| `plan_type_052b_2004` / V1 | Type 730 30 mm | CIWS | `pla_cal_apfsds_30mm` | 1.62 projectile range |
+| `wp_bpk_udaloy` / V2 | SS-N-14B | Missile / ASW | `wp_ss-n-14b` | 27 |
+| `wp_bpk_udaloy` / V2 | RBU-6000 / RGB-60 | ASW rocket | `wp_rgb-60` | 3 |
+| `wp_bpk_udaloy` / V2 | SET-65 | Torpedo | `wp_set-65` | 8.7 max launch |
+| `wp_bpk_udaloy` / V2 | AK-100 100 mm gun | Gun | `wp_cal_100mm` | 11.34 projectile range |
+| `wp_bpk_udaloy` / V2 | AK-630 30 mm | CIWS | `wp_cal_30mm` | 2.16 projectile range |
+| `wp_em_sovremenny` / V6 | SA-N-7 | Missile / SAM | `wp_sa-n-7` | 18.9 |
+| `wp_em_sovremenny` / V6 | SS-N-22 | Missile / anti-ship | `wp_ss-n-22` | 50 |
+| `wp_em_sovremenny` / V6 | RBU-1000 / RGB-10 | ASW rocket | `wp_rgb-10` | 0.54 |
+| `wp_em_sovremenny` / V6 | SET-65 | Torpedo | `wp_set-65` | 8.7 max launch |
+| `wp_em_sovremenny` / V6 | AK-130 130 mm gun | Gun | `wp_cal_130mm` | 13.79 projectile range |
+| `wp_em_sovremenny` / V6 | AK-630 30 mm | CIWS | `wp_cal_30mm` | 2.16 projectile range |
+| `wp_rkr_slava` / V1 | SA-N-6 | Missile / SAM | `wp_sa-n-6` | 50 |
+| `wp_rkr_slava` / V1 | SA-N-4 | Missile / SAM | `wp_sa-n-4` | 5.4 |
+| `wp_rkr_slava` / V1 | SS-N-12 | Missile / anti-ship | `wp_ss-n-12` | 300 |
+| `wp_rkr_slava` / V1 | RBU-6000 / RGB-60 | ASW rocket | `wp_rgb-60` | 3 |
+| `wp_rkr_slava` / V1 | SET-65 | Torpedo | `wp_set-65` | 8.7 max launch |
+| `wp_rkr_slava` / V1 | AK-130 130 mm gun | Gun | `wp_cal_130mm` | 13.79 projectile range |
+| `wp_rkr_slava` / V1 | AK-630 30 mm | CIWS | `wp_cal_30mm` | 2.16 projectile range |
+
+### Hostile submarines
+
+| Unit / selected variants | Weapon | Type / role | Ammunition ID | Range / NM |
+|---|---|---|---|---|
+| `plan_ssn_han` / V1,3 | Yu-3 | Torpedo | `plan_yu-3` | 8.5 max launch |
+| `plan_ssn_han` / V1,3 | Yu-4 | Torpedo | `plan_yu-4` | 8.1 max launch |
+
+The data is drawn from `WeaponSystem` and referenced magazine sections in selected unit definitions, then the associated ammunition `.ini` files in the installed base game and Workshop packages. Source/provider index: `campaigns/pacific-shield/player_task_force_roster.ini`, `campaigns/pacific-shield/enemy_theater_roster.ini` and `../Unit-Inventory.csv`.
+
+## Stores, loadouts and campaign settings
+
+- [FILE] `MaxLoadoutYear=2005` is set in `campaign.ini`.
+- [UNKNOWN] Whether this setting restricts actual player ship/carrier stores in the installed build.
+- [UNKNOWN] Whether carrier ammunition stores can be edited. Do not claim that purchase, `MaxLoadoutYear` or `PurchaseLoadouts=True` enforces period-correct stores.
+- [FILE] Campaign roster explicit prices exist for Euromod units that lack confirmed `[TaskForce]` costs.
+- [UNKNOWN] Effective Builder prices, loadout prices and repair/rearm costs.
+- [FILE] Easy/Moderate/Difficult presets differ in starting points and repair modifiers.
+
+## Campaign packages and compatibility
+
+The current player roster and mission files directly reference units from the following Workshop packages. This is a content-based dependency list, not a confirmed minimum-load-order recipe; verify the packages and their transitive requirements in the installed game before redistributing setup instructions.
+
+| Package | Workshop ID | Current campaign use |
+|---|---:|---|
+| [Euromod - Modern US Navy](https://steamcommunity.com/sharedfiles/filedetails/?id=3390330875) | `3390330875` | Player ships, submarines and SH-60B helicopters |
+| [Euromod - Main Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3629144864) | `3629144864` | Declared prerequisite for Modern US Navy and shared systems |
+| [US Naval Aviation](https://steamcommunity.com/sharedfiles/filedetails/?id=3737267013) | `3737267013` | Player F/A-18 and AH-1W aircraft; declared prerequisite for Modern US Navy |
+| [Modern PLAN Systems / PLAN Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3775128499) | `3775128499` | PLAN ships |
+| [Red Storm Arsenal](https://steamcommunity.com/sharedfiles/filedetails/?id=3413868677) | `3413868677` | KJ-100A reconnaissance aircraft used in every mission |
+| [Modern PLAAF Systems / PLAAF Aircraft Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3812111085) | `3812111085` | J-10A entries in Missions 8-10 |
+
+Korean Crisis (`3596064869`) was part of the earlier four-mission/North Korea concept but its assets are not referenced by the current ten mission files or player roster. It is not a current campaign-specific requirement. No Workshop or user mod configuration has been changed as part of this documentation consolidation.
+
+Earlier local audit notes recorded Sea Power 0.9.3 Build 261116 / Steam build `26712472` and approximate Workshop package versions. Treat these as dated observations, not current version or compatibility guarantees. The current local settings snapshot records 54 installed Workshop packages enabled; the user also confirmed the newly installed Japanese and Australian packages are activated. This confirms settings state only, not runtime asset resolution or compatibility. Provider attribution identifies Red Storm Arsenal (`3413868677`) as the source of `plaaf_kj100a`, which was omitted from the earlier dependency list. The game has not been used to verify the current ten-mission campaign.
+
+Shared `systems\sensors.ini`, `systems\weapons.ini`, and some ammunition filenames were observed among packages; filename overlap alone does not establish a conflict or merge/override behavior. Recheck after Workshop or game updates. Do not edit or redistribute Workshop assets.
+
+## Inventory and pricing evidence
+
+`../Unit-Inventory.csv` is a screening index of 10,537 variant/squadron rows from direct unit files in base-game `vessels`, `aircraft`, and `land_units`, plus the 54 Workshop folders currently recorded as enabled in the local settings snapshot. It contains 6,977 vessel, 2,824 aircraft, and 736 land-unit rows: 5,370 base-game rows and 5,167 enabled-Workshop rows. Each row has a `load_order_status` of `base_game` or `enabled`. This is not a full scan of nested/legacy/testing folders or all published Workshop content, and it includes civilian and noncombat units. An indexed Workshop asset is not automatically part of the authored campaign roster.
+
+- The inventory records IDs, variants/squadrons, provider, nation, stated service dates, candidate definition paths, explicit costs and loadout names. `[General]` dates are tracked separately; runtime inheritance is unverified.
+- Its 2005 date screen classifies 4,137 rows as in range, 4,515 as outside, and 1,885 as unknown. A single stated year is treated as open-ended only for screening, not as historical proof.
+- 483 rows have multiple candidate definition files. Selected roster and mission references were checked against provider/source entries; this is not a guarantee of effective runtime resolution.
+- 18 rows across five unit IDs lack a matching definition in the direct scan: `raac_lynx_ah9`, `raac_lynx_ah9a`, `raac_merlin_hc3`, `raac_merlin_hc3i`, and `wp_ptg_tarantul3`. These are not used in the active roster or enemy order of battle.
+The newly indexed enabled providers contribute the following direct variant/squadron rows:
+
+| Package | Workshop ID | Vessels | Aircraft | Land units |
+|---|---:|---:|---:|---:|
+| [Flight Deck Ops](https://steamcommunity.com/sharedfiles/filedetails/?id=3373960386) | `3373960386` | 24 | 0 | 0 |
+| [Royal Australian Defence Forces](https://steamcommunity.com/sharedfiles/filedetails/?id=3455404959) | `3455404959` | 274 | 77 | 42 |
+| [Type 12 SSM-ER Coastal Missile Complex](https://steamcommunity.com/sharedfiles/filedetails/?id=3470643173) | `3470643173` | 0 | 0 | 1 |
+| [Italian Navy mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3505420313) | `3505420313` | 78 | 45 | 2 |
+| [Euromod - Japan JMSDF Modern Navy](https://steamcommunity.com/sharedfiles/filedetails/?id=3695809489) | `3695809489` | 30 | 13 | 0 |
+| [French Air Force](https://steamcommunity.com/sharedfiles/filedetails/?id=3758943352) | `3758943352` | 0 | 250 | 0 |
+| [Euromod - Modern Royal Australian Navy](https://steamcommunity.com/sharedfiles/filedetails/?id=3820759806) | `3820759806` | 76 | 40 | 2 |
+
+- A prior pricing survey found source files often lack `[TaskForce] TaskForceCost`; the roster therefore assigns explicit overrides to selected modded player units. Base-game units rely on the game's computed prices. The configured values are not verified Builder prices, and repair/rearm costs remain untested.
+
+The authoritative authored roster and price overrides are in `campaigns/pacific-shield/player_task_force_roster.ini`; the exact active asset list is summarized in [Campaign Design](Campaign-Design.md). Do not use the older four-mission unit selections or prices from the retired audit.
+
+## Engine evidence and runtime limits
+
+| Feature | Authored/static evidence | Still unverified in-game |
+|---|---|---|
+| Persistent player force | All missions use `Generated`; `Taskforce1Vessel1` is the player anchor. | Generated placement, player-selected composition, identity/loss carryover and save/reload. |
+| Player submarines | Campaign flags and roster entries offer submarines from Mission 2 onward. | Builder placement, generated identity, control, loadout and persistence. Submarine participation is an open blocker, not guaranteed. |
+| Player air operations | Friendly airfield preparation is configured in each mission. Missions 2-10 define Air Tasking rows for two Fighter/CAP aircraft with `AirToAir` loadouts and one MPA/Recon aircraft with the `Recon` loadout; the player selects from available, unassigned campaign aircraft. Enemy aircraft are finite placed entries with timed activation. | Airbase preparation, launch/recovery, carrier assignment, tasking, sortie size, AI, fuel and rearm remain unverified in-game. |
+| Naval weapon ranges | Default weapon-system, magazine and ammunition references for every rostered player and fixed enemy naval unit are listed above; missile launch ranges, projectile travel ranges and torpedo run distances are distinguished. | Runtime loadout selection, detection/cueing, practical engagement range, accuracy, firing, reload and damage/effectiveness. |
+| Coastal radar | Cross Slot is a configured surface-search radar with 80 km maximum range. | Runtime detection, contact quality, data sharing and cueing. |
+| Coastal missile | HY-2 ammunition has file-defined 50 nm maximum launch and 15 nm active-seeker ranges; launcher has visual sensing. | Target acquisition, launch, practical range, external cueing and effectiveness. |
+| Air defence | Missions 4, 6, 7, 9 and 10 use an SA-2 unit as an explicitly limited HQ-2 gameplay proxy; Type 65 is local AAA. | Faction override, radar/SAM acquisition and firing, gun engagement, terrain, and damage/destruction. |
+| Objectives and defeat | Mission INIs author designated hostile-unit objectives, escort/arrival conditions where applicable, and task-force-loss defeat conditions. | Trigger behavior, player attribution, debriefs, retries and reward/progression persistence. |
+| Map overlays and zones | Briefing/campaign-map graphics show estimated force spreads, threat envelopes and reference points. | Rendering, placement UI restrictions and whether any graphic corresponds to an engine-enforced zone. Graphics are not gameplay logic. |
+| Balance/economy | Easy, Moderate and Difficult point, cap, airwing and repair settings plus fixed mission rewards are configured. | Effective Builder pricing, stores, repairs/rearm, affordability, balance and campaign completion. |
+
+Static inspection cannot establish runtime behavior. The current validator also has known errors; see [Tasks.md](Tasks.md) before treating any check as passing.
