@@ -98,10 +98,83 @@ MISSION_DIFFICULTY_EXPECTATIONS = {
     9: 5,
     10: 5,
 }
-MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM = 100.0
+MIN_HOSTILE_SURFACE_CLEARANCE_NM = 45.0
+MIN_HOSTILE_LAND_CLEARANCE_NM = 100.0
 SUBMARINE_CLEARANCE_NM = (40.0, 60.0)
+MIN_SUBMARINE_DEPLOYMENT_ZONE_NM = 1000.0
 AWACS_CLEARANCE_NM = 270.0
 AWACS_ESCORT_RANGE_NM = 27.0
+MIN_SURFACE_WATER_DEPTH_M = 30.0
+SURFACE_ROUTE_SAMPLE_NM = 0.25
+AWACS_ESCORT_TYPE_ID = "plan_type_052b_2004"
+SURFACE_DEPLOYMENT_BANDS_NM = {
+    "forward": (45.0, 70.0),
+    "main": (80.0, 110.0),
+    "outer": (120.0, 175.0),
+}
+SURFACE_GROUP_MAX_RADIUS_NM = 15.0
+SURFACE_DEPLOYMENT_GROUPS: dict[int, dict[str, tuple[str, ...]]] = {
+    1: {
+        "forward": ("Taskforce2Vessel1", "Taskforce2Vessel2"),
+        "main": (),
+        "outer": ("Taskforce2Vessel3",),
+    },
+    2: {
+        "forward": ("Taskforce2Vessel2",),
+        "main": ("Taskforce2Vessel1", "Taskforce2Vessel4"),
+        "outer": ("Taskforce2Vessel3", "Taskforce2Vessel5"),
+    },
+    3: {
+        "forward": ("Taskforce2Vessel6", "Taskforce2Vessel8"),
+        "main": ("Taskforce2Vessel4", "Taskforce2Vessel5", "Taskforce2Vessel7"),
+        "outer": ("Taskforce2Vessel1", "Taskforce2Vessel2", "Taskforce2Vessel3"),
+    },
+    4: {
+        "forward": ("Taskforce2Vessel2", "Taskforce2Vessel6"),
+        "main": ("Taskforce2Vessel1", "Taskforce2Vessel5"),
+        "outer": ("Taskforce2Vessel3", "Taskforce2Vessel4"),
+    },
+    5: {
+        "forward": ("Taskforce2Vessel1", "Taskforce2Vessel5"),
+        "main": ("Taskforce2Vessel2", "Taskforce2Vessel4"),
+        "outer": ("Taskforce2Vessel3",),
+    },
+    6: {
+        "forward": ("Taskforce2Vessel3", "Taskforce2Vessel6"),
+        "main": ("Taskforce2Vessel1", "Taskforce2Vessel5"),
+        "outer": ("Taskforce2Vessel2", "Taskforce2Vessel4"),
+    },
+    7: {
+        "forward": ("Taskforce2Vessel1", "Taskforce2Vessel6"),
+        "main": ("Taskforce2Vessel3", "Taskforce2Vessel5"),
+        "outer": ("Taskforce2Vessel2", "Taskforce2Vessel4"),
+    },
+    8: {
+        "forward": ("Taskforce2Vessel3", "Taskforce2Vessel6"),
+        "main": ("Taskforce2Vessel1", "Taskforce2Vessel4"),
+        "outer": ("Taskforce2Vessel2", "Taskforce2Vessel5", "Taskforce2Vessel7"),
+    },
+    9: {
+        "forward": ("Taskforce2Vessel1", "Taskforce2Vessel6"),
+        "main": ("Taskforce2Vessel2", "Taskforce2Vessel3"),
+        "outer": ("Taskforce2Vessel4", "Taskforce2Vessel5", "Taskforce2Vessel7"),
+    },
+    10: {
+        "forward": ("Taskforce2Vessel1", "Taskforce2Vessel2", "Taskforce2Vessel10"),
+        "main": (
+            "Taskforce2Vessel3",
+            "Taskforce2Vessel4",
+            "Taskforce2Vessel5",
+            "Taskforce2Vessel6",
+        ),
+        "outer": (
+            "Taskforce2Vessel7",
+            "Taskforce2Vessel8",
+            "Taskforce2Vessel9",
+            "Taskforce2Vessel11",
+        ),
+    },
+}
 
 
 class Report:
@@ -172,7 +245,18 @@ def parse_inventory(path: Path, report: Report) -> dict[tuple[str, str], list[di
     records: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
     try:
         with path.open(encoding="utf-8-sig", newline="") as stream:
-            for row in csv.DictReader(stream):
+            reader = csv.DictReader(stream)
+            has_load_order_status = "load_order_status" in (reader.fieldnames or [])
+            for row in reader:
+                status = row.get("load_order_status", "").strip().casefold()
+                if has_load_order_status and status not in {"base_game", "enabled"}:
+                    report.warn(
+                        f"{path}: ignoring {row.get('unit_id', '')} / "
+                        f"{row.get('reference', '')} from "
+                        f"{row.get('variant_provider', '')} "
+                        f"(load_order_status={status or '<missing>'!r})"
+                    )
+                    continue
                 records[(row.get("unit_id", ""), row.get("reference", ""))].append(row)
     except (OSError, UnicodeError, csv.Error) as exc:
         report.error(f"{path}: cannot read inventory CSV: {exc}")
@@ -633,7 +717,11 @@ def check_estimated_map_symbols(
                     and distance_nm(map_lat + north / 60, map_lon + east / longitude_scale,
                                     escort_lat, escort_lon) <= escort_radius
                 )
-                if not contact_contains and not escort_contains:
+                if values.get("Type") == AWACS_ESCORT_TYPE_ID and not escort_contains:
+                    report.error(
+                        f"{path.name} [{name}]: Type 052B escort start is outside its separate escort estimate"
+                    )
+                elif values.get("Type") != AWACS_ESCORT_TYPE_ID and not contact_contains:
                     report.error(f"{path.name} [{name}]: start is outside the contact estimate")
 
     for name in ("MapSymbol_Facility", "MapSymbol_Airbase"):
@@ -909,6 +997,51 @@ def check_deployment_assignment(
         report.error(f"{mission_path.name}: player anchor is outside its deployment zone")
 
 
+def check_submarine_deployment_zone(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    report: Report,
+) -> None:
+    zone_name = "Zone_SubmarineDeployment"
+    zone = sections.get(zone_name, {})
+    if zone_name not in sections.get("Zones", {}).values():
+        report.error(f"{mission_path.name}: submarine deployment zone is not registered")
+    if zone.get("Type") != "Deployment" or zone.get("Shape") != "Rectangle":
+        report.error(f"{mission_path.name}: expected a rectangular submarine deployment zone")
+    allowed_types = {value.strip() for value in zone.get("AllowedUnitTypes", "").split(",")}
+    if "Submarine" not in allowed_types or "Vessel" in allowed_types:
+        report.error(
+            f"{mission_path.name}: submarine deployment zone must allow submarines only"
+        )
+    surface_zone_types = {
+        value.strip()
+        for value in sections.get("Zone_Deployment", {}).get("AllowedUnitTypes", "").split(",")
+    }
+    if "Vessel" not in surface_zone_types or "Submarine" in surface_zone_types:
+        report.error(
+            f"{mission_path.name}: surface deployment zone must allow vessels without submarines"
+        )
+
+    environment = sections.get("Environment", {})
+    map_lat = as_float(environment.get("MapCenterLatitude"))
+    map_lon = as_float(environment.get("MapCenterLongitude"))
+    point = zone.get("GeoPoint", "").split(",")
+    zone_lat = as_float(point[0]) if len(point) >= 2 else None
+    zone_lon = as_float(point[1]) if len(point) >= 2 else None
+    width = as_float(zone.get("WidthNm"))
+    height = as_float(zone.get("HeightNm"))
+    if None in (map_lat, map_lon, zone_lat, zone_lon, width, height):
+        report.error(f"{mission_path.name}: invalid submarine deployment geometry")
+        return
+    if width < MIN_SUBMARINE_DEPLOYMENT_ZONE_NM or height < MIN_SUBMARINE_DEPLOYMENT_ZONE_NM:
+        report.error(
+            f"{mission_path.name}: submarine deployment zone must be at least "
+            f"{MIN_SUBMARINE_DEPLOYMENT_ZONE_NM:.0f} NM per side"
+        )
+    if distance_nm(map_lat, map_lon, zone_lat, zone_lon) > 0.1:
+        report.error(f"{mission_path.name}: submarine deployment zone must be centered on the map")
+
+
 def required_destroyed_targets_in_victory_chain(
     sections: dict[str, dict[str, str]],
 ) -> set[str]:
@@ -1017,11 +1150,18 @@ def check_deployment_clearance(
                     f"is {clearance:.1f} NM; requires {SUBMARINE_CLEARANCE_NM[0]:.1f}"
                     f"-{SUBMARINE_CLEARANCE_NM[1]:.1f} NM"
                 )
-        elif clearance < MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM:
+        elif re.fullmatch(r"Taskforce2Vessel\d+", target_name):
+            if clearance < MIN_HOSTILE_SURFACE_CLEARANCE_NM:
+                report.error(
+                    f"{mission_path.name}: deployment zone has only {clearance:.1f} NM "
+                    f"minimum clearance from initial hostile surface ship [{target_name}]; "
+                    f"requires at least {MIN_HOSTILE_SURFACE_CLEARANCE_NM:.1f} NM"
+                )
+        elif clearance < MIN_HOSTILE_LAND_CLEARANCE_NM:
             report.error(
                 f"{mission_path.name}: deployment zone has only {clearance:.1f} NM "
                 f"minimum clearance from initial hostile unit [{target_name}]; "
-                f"requires at least {MIN_PLAYER_DEPLOYMENT_CLEARANCE_NM:.1f} NM"
+                f"requires at least {MIN_HOSTILE_LAND_CLEARANCE_NM:.1f} NM"
             )
         return clearance
 
@@ -1070,6 +1210,127 @@ def check_deployment_clearance(
                     f"verifiably beyond its configured {max_range:.1f} NM maximum weapon range "
                     f"(nearest-edge clearance lower bound {clearance:.1f} NM)"
                 )
+
+
+def check_surface_deployment_bands(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    report: Report,
+) -> None:
+    match = re.match(r"^(\d{2}) ", mission_path.stem)
+    if not match:
+        report.error(f"{mission_path.name}: cannot determine mission number for surface groups")
+        return
+    mission_number = int(match.group(1))
+    groups = SURFACE_DEPLOYMENT_GROUPS.get(mission_number)
+    if groups is None:
+        report.error(f"{mission_path.name}: no surface group assignment is defined")
+        return
+
+    environment = sections.get("Environment", {})
+    map_lat = as_float(environment.get("MapCenterLatitude"))
+    map_lon = as_float(environment.get("MapCenterLongitude"))
+    zone = sections.get("Zone_Deployment", {})
+    point = zone.get("GeoPoint", "").split(",")
+    zone_lat = as_float(point[0]) if len(point) >= 2 else None
+    zone_lon = as_float(point[1]) if len(point) >= 2 else None
+    width = as_float(zone.get("WidthNm"))
+    height = as_float(zone.get("HeightNm"))
+    if (
+        None in (map_lat, map_lon, zone_lat, zone_lon, width, height)
+        or width <= 0
+        or height <= 0
+    ):
+        report.error(f"{mission_path.name}: cannot validate surface deployment bands from invalid geometry")
+        return
+    longitude_scale = 60 * math.cos(math.radians(map_lat))
+    if longitude_scale <= 0:
+        report.error(f"{mission_path.name}: invalid map latitude for surface deployment bands")
+        return
+
+    all_vessels = {
+        name: values
+        for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2Vessel\d+", name)
+    }
+    escorts = {
+        name for name, values in all_vessels.items()
+        if values.get("Type") == AWACS_ESCORT_TYPE_ID
+    }
+    if len(escorts) != 1:
+        report.error(
+            f"{mission_path.name}: expected exactly one designated Type 052B AWACS escort, "
+            f"found {len(escorts)}"
+        )
+
+    assigned_names = [name for names in groups.values() for name in names]
+    if len(assigned_names) != len(set(assigned_names)):
+        report.error(f"{mission_path.name}: a hostile surface ship is assigned to multiple bands")
+    expected_names = set(assigned_names)
+    actual_names = set(all_vessels) - escorts
+    if expected_names != actual_names:
+        report.error(
+            f"{mission_path.name}: surface group assignments do not cover the non-escort ships "
+            f"(unassigned={sorted(actual_names - expected_names)}, "
+            f"missing={sorted(expected_names - actual_names)})"
+        )
+
+    if mission_number > 1 and not groups.get("main"):
+        report.error(f"{mission_path.name}: the main surface group is required from Mission 2 onward")
+
+    band_clearances: dict[str, list[float]] = {name: [] for name in SURFACE_DEPLOYMENT_BANDS_NM}
+    for group_name, section_names in groups.items():
+        group_positions: list[tuple[float, float]] = []
+        for section_name in section_names:
+            vessel = all_vessels.get(section_name)
+            if vessel is None:
+                continue
+            positions = nm_positions(vessel.get("RelativePositionInNM", ""))
+            if not positions:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: missing initial position for surface band validation"
+                )
+                continue
+            east, north = positions[0]
+            latitude = map_lat + north / 60
+            longitude = map_lon + east / longitude_scale
+            clearance = minimum_distance_to_deployment_zone_nm(
+                zone_lat, zone_lon, width, height, latitude, longitude
+            )
+            if clearance is None:
+                report.error(f"{mission_path.name} [{section_name}]: cannot calculate surface clearance")
+                continue
+            lower, upper = SURFACE_DEPLOYMENT_BANDS_NM[group_name]
+            band_clearances[group_name].append(clearance)
+            if not lower <= clearance <= upper:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: {group_name} group clearance is "
+                    f"{clearance:.1f} NM; target band is {lower:.1f}-{upper:.1f} NM"
+                )
+            group_positions.append((east, north))
+
+        if len(group_positions) > 1:
+            center_east = sum(point[0] for point in group_positions) / len(group_positions)
+            center_north = sum(point[1] for point in group_positions) / len(group_positions)
+            radius = max(
+                math.dist(position, (center_east, center_north))
+                for position in group_positions
+            )
+            if radius > SURFACE_GROUP_MAX_RADIUS_NM:
+                report.error(
+                    f"{mission_path.name}: {group_name} group is spread {radius:.1f} NM "
+                    f"from its center; maximum is {SURFACE_GROUP_MAX_RADIUS_NM:.1f} NM"
+                )
+
+    forward = band_clearances["forward"]
+    outer = band_clearances["outer"]
+    if forward and outer:
+        separation = min(outer) - max(forward)
+        if separation < 50.0:
+            report.error(
+                f"{mission_path.name}: forward and outer surface groups are only "
+                f"{separation:.1f} NM apart; requires at least 50.0 NM"
+            )
 
 
 def check_soviet_required_kills(
@@ -1192,9 +1453,12 @@ def check_air_operations(
         report.error(f"{mission_path.name}: expected one AWACS and one Type 052B escort")
     else:
         flight = awacs[0]
+        escort = escorts[0]
         patrol = nm_positions(flight.get("RelativePositionInNM", ""))
         patrol += nm_positions(flight.get("Waypoints", ""))
-        ship = nm_positions(escorts[0].get("RelativePositionInNM", ""))
+        ship = nm_positions(escort.get("RelativePositionInNM", ""))
+        escort_patrol = nm_positions(escort.get("Waypoints", ""))
+        escort_track = ship + escort_patrol
         altitude_fields = [entry.split(",")[1] for entry in
                            (flight.get("RelativePositionInNM", "") + "|" +
                             flight.get("Waypoints", "")).split("|")
@@ -1203,10 +1467,13 @@ def check_air_operations(
         if (len(patrol) < 3 or not ship or not flight.get("Waypoints", "").endswith("|Loop")
                 or len(patrol_altitudes) != len(patrol)
                 or any(altitude is None or not 16 <= altitude <= 82000 for altitude in patrol_altitudes)
-                or escorts[0].get("RadarsActive") != "True"
-                or escorts[0].get("WeaponStatus") != "Free"
-                or escorts[0].get("Waypoints") or escorts[0].get("Telegraph") != "0"):
-            report.error(f"{mission_path.name}: invalid AWACS patrol or stationary escort")
+                or escort.get("RadarsActive") != "True"
+                or escort.get("WeaponStatus") != "Free"
+                or len(escort_patrol) < 4
+                or not escort.get("Waypoints", "").endswith("|Loop")
+                or as_float(escort.get("Telegraph", "")) is None
+                or as_float(escort.get("Telegraph", "")) <= 0):
+            report.error(f"{mission_path.name}: invalid AWACS patrol or moving escort")
         else:
             for start, end in zip(patrol, patrol[1:]):
                 samples = max(1, math.ceil(math.dist(start, end)))
@@ -1221,7 +1488,8 @@ def check_air_operations(
                     if clearance is None or clearance < AWACS_CLEARANCE_NM:
                         report.error(f"{mission_path.name}: AWACS patrol violates {AWACS_CLEARANCE_NM:g} NM standoff")
                         break
-                    if math.dist((east, north), ship[0]) > AWACS_ESCORT_RANGE_NM:
+                    if min(math.dist((east, north), escort_point)
+                           for escort_point in escort_track) > AWACS_ESCORT_RANGE_NM:
                         report.error(f"{mission_path.name}: AWACS patrol exceeds escort SAM range")
                         break
 
@@ -1311,6 +1579,20 @@ def check_surface_terrain(
                         )
                         break
         elif re.fullmatch(r"(?:Taskforce[12]|Neutral)Vessel\d+", section_name):
+            hostile = section_name.startswith("Taskforce2Vessel")
+            if hostile:
+                waypoints = nm_positions(values.get("Waypoints", ""))
+                telegraph = as_float(values.get("Telegraph", ""))
+                if not waypoints:
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: hostile ship must have a movement route"
+                    )
+                if telegraph is None or telegraph <= 0:
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: hostile ship must have a positive Telegraph"
+                    )
+
+            route_positions: list[tuple[float, float]] = []
             for field in ("RelativePositionInNM", "Waypoints"):
                 raw_position = values.get(field, "")
                 if not raw_position:
@@ -1322,6 +1604,10 @@ def check_surface_terrain(
                         "for terrain validation"
                     )
                     continue
+                if field == "RelativePositionInNM":
+                    route_positions.extend(positions[:1])
+                else:
+                    route_positions.extend(positions)
                 for index, (east, north) in enumerate(positions, start=1):
                     latitude = center_lat + north / 60
                     longitude = center_lon + east / longitude_scale
@@ -1333,26 +1619,42 @@ def check_surface_terrain(
                         report.error(
                             f"{location}: vessel position samples land at {elevation} m"
                         )
-                    elif elevation > -20:
-                        report.warn(
-                            f"{location}: shallow-water placement samples {elevation} m; "
-                            "verify in game"
+                    elif elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                        report.error(
+                            f"{location}: water is shallower than "
+                            f"{MIN_SURFACE_WATER_DEPTH_M:g} m ({elevation} m)"
                         )
-            positions = nm_positions(values.get("RelativePositionInNM", ""))
-            positions += nm_positions(values.get("Waypoints", ""))
-            for index, (start, end) in enumerate(zip(positions, positions[1:]), start=1):
-                samples = max(1, math.ceil(math.dist(start, end) * 2))
-                for step in range(1, samples):
+
+            for index, (start, end) in enumerate(zip(route_positions, route_positions[1:]), start=1):
+                samples = max(1, math.ceil(math.dist(start, end) / SURFACE_ROUTE_SAMPLE_NM))
+                for step in range(samples + 1):
                     fraction = step / samples
                     east = start[0] + (end[0] - start[0]) * fraction
                     north = start[1] + (end[1] - start[1]) * fraction
                     elevation = lowres_elevation(
                         terrain, center_lat + north / 60, center_lon + east / longitude_scale
                     )
-                    if elevation is not None and elevation >= 0:
-                        report.warn(
+                    if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                        report.error(
                             f"{mission_path.name} [{section_name}]: route leg {index} "
-                            "crosses sampled land; verify and reroute"
+                            f"has less than {MIN_SURFACE_WATER_DEPTH_M:g} m water clearance "
+                            f"({elevation} m)"
+                        )
+                        break
+            if values.get("Waypoints", "").strip().endswith("|Loop") and len(route_positions) > 1:
+                first, last = route_positions[1], route_positions[-1]
+                samples = max(1, math.ceil(math.dist(last, first) / SURFACE_ROUTE_SAMPLE_NM))
+                for step in range(samples + 1):
+                    fraction = step / samples
+                    east = last[0] + (first[0] - last[0]) * fraction
+                    north = last[1] + (first[1] - last[1]) * fraction
+                    elevation = lowres_elevation(
+                        terrain, center_lat + north / 60, center_lon + east / longitude_scale
+                    )
+                    if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                        report.error(
+                            f"{mission_path.name} [{section_name}]: patrol loop has less than "
+                            f"{MIN_SURFACE_WATER_DEPTH_M:g} m water clearance ({elevation} m)"
                         )
                         break
         elif re.fullmatch(r"Taskforce[12]LandUnit\d+", section_name):
@@ -1760,7 +2062,9 @@ def main() -> int:
         check_late_defensive_ecm(number, mission_path, sections, root, report)
         check_coastal_defense(number, mission_path, sections, inventory, report)
         check_deployment_assignment(mission_path, sections, campaign_values, report)
+        check_submarine_deployment_zone(mission_path, sections, report)
         check_deployment_clearance(mission_path, sections, inventory, root, report)
+        check_surface_deployment_bands(mission_path, sections, report)
         check_soviet_required_kills(
             number, mission_path, sections, inventory, report
         )

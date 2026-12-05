@@ -6,6 +6,8 @@
 **Primary use:** Reference for AI-assisted campaign design, mission generation, force placement, and review  
 **Scope:** Western Pacific, with the Taiwan Strait and the East China Sea as the default high-tension theatre; the Yellow Sea and South China Sea are included as connected regional operating areas.
 
+> **Use with the current project:** This is a historical/evidence reference, not the active mission plan or order of battle. The current campaign is the ten-mission Pacific Shield design in [Campaign-Design.md](Campaign-Design.md); its Soviet-aligned force is an explicitly fictional alternate-history element.
+
 ---
 
 ## 1. Purpose and rules for using this document

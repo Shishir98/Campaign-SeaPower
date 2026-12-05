@@ -1,5 +1,6 @@
 import math
 import re
+import tempfile
 import unittest
 from collections import Counter
 from copy import deepcopy
@@ -11,9 +12,71 @@ import validate_pacific_shield as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 MISSIONS = ROOT / "campaigns" / "pacific-shield" / "missions"
+ESCORT_KJ_BASELINE = {
+    1: (
+        ("217,0,203", "30", "218,0,203|217,0,204|216,0,203|217,0,202|218,0,203|Loop"),
+        ("205.11,28000,205.33", "120", "225.89,28000,193.33|229.89,28000,200.26|209.11,28000,212.26|205.11,28000,205.33|Loop"),
+    ),
+    2: (
+        ("104,0,199", "15", "105,0,199|104,0,200|103,0,199|104,0,198|105,0,199|Loop"),
+        ("91.00,28000,198.51", "105", "114.18,28000,192.30|116.25,28000,200.02|93.07,28000,206.24|91.00,28000,198.51|Loop"),
+    ),
+    3: (
+        ("233,0,118", "45", "234,0,118|233,0,119|232,0,118|233,0,117|234,0,118|Loop"),
+        ("221.42,28000,123.40", "135", "238.40,28000,106.42|244.05,28000,112.08|227.08,28000,129.05|221.42,28000,123.40|Loop"),
+    ),
+    4: (
+        ("256,0,92", "50", "257,0,92|256,0,93|255,0,92|256,0,91|257,0,92|Loop"),
+        ("245.53,28000,99.10", "140", "260.95,28000,80.71|267.08,28000,85.86|251.65,28000,104.24|245.53,28000,99.10|Loop"),
+    ),
+    5: (
+        ("-63,0,228", "330", "-62,0,228|-63,0,229|-64,0,228|-63,0,227|-62,0,228|Loop"),
+        ("-70.89,28000,218.33", "60", "-50.11,28000,230.33|-54.11,28000,237.26|-74.89,28000,225.26|-70.89,28000,218.33|Loop"),
+    ),
+    6: (
+        ("-216,0,33", "290", "-215,0,33|-216,0,34|-217,0,33|-216,0,32|-215,0,33|Loop"),
+        ("-216.35,28000,20.09", "20", "-208.14,28000,42.64|-215.66,28000,45.38|-223.87,28000,22.83|-216.35,28000,20.09|Loop"),
+    ),
+    7: (
+        ("77,0,-250", "185", "78,0,-250|77,0,-249|76,0,-250|77,0,-251|78,0,-250|Loop"),
+        ("88.91,28000,-246.86", "275", "65.00,28000,-244.77|64.30,28000,-252.74|88.21,28000,-254.83|88.91,28000,-246.86|Loop"),
+    ),
+    8: (
+        ("-22,0,244", "345", "-21,0,244|-22,0,245|-23,0,244|-22,0,243|-21,0,244|Loop"),
+        ("-32.08,28000,237.30", "75", "-8.90,28000,243.51|-10.97,28000,251.24|-34.15,28000,245.02|-32.08,28000,237.30|Loop"),
+    ),
+    9: (
+        ("-103,0,-138", "240", "-102,0,-138|-103,0,-137|-104,0,-138|-103,0,-139|-102,0,-138|Loop"),
+        ("-93.33,28000,-145.89", "330", "-105.33,28000,-125.11|-112.26,28000,-129.11|-100.26,28000,-149.89|-93.33,28000,-145.89|Loop"),
+    ),
+    10: (
+        ("118,0,191", "20", "119,0,191|118,0,192|117,0,191|118,0,190|119,0,191|Loop"),
+        ("105.09,28000,191.35", "110", "127.64,28000,183.14|130.38,28000,190.66|107.83,28000,198.87|105.09,28000,191.35|Loop"),
+    ),
+}
 
 
 class CampaignValidationTests(unittest.TestCase):
+    def test_inventory_ignores_rows_outside_load_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "inventory.csv"
+            path.write_text(
+                "unit_id,reference,variant_provider,load_order_status\n"
+                "ship,Variant1,original,base_game\n"
+                "ship,Variant1,enabled_pack,enabled\n"
+                "ship,Variant1,inactive_pack,installed_not_in_load_order\n"
+                "ship,Variant1,missing_status,\n",
+                encoding="utf-8",
+            )
+            report = campaign.Report()
+            inventory = campaign.parse_inventory(path, report)
+
+        self.assertEqual(
+            [row["variant_provider"] for row in inventory[("ship", "Variant1")]],
+            ["original", "enabled_pack"],
+        )
+        self.assertTrue(any("installed_not_in_load_order" in warning for warning in report.warnings))
+
     def test_distance_is_measured_to_rectangle_edge(self):
         unsafe = campaign.minimum_distance_to_deployment_zone_nm(0, 0, 20, 20, 0, 108 / 60)
         safe = campaign.minimum_distance_to_deployment_zone_nm(0, 0, 20, 20, 0, 112 / 60)
@@ -121,11 +184,72 @@ class CampaignValidationTests(unittest.TestCase):
         campaign.check_deployment_clearance(Path("mission.ini"), sections, {}, ROOT, report)
         self.assertFalse(report.errors)
         sections["Taskforce2Submarine1"]["RelativePositionInNM"] = "111,shallow,0"
-        sections["Taskforce2Vessel1"]["RelativePositionInNM"] = "60,0,0"
+        sections["Taskforce2Vessel1"]["RelativePositionInNM"] = "40,0,0"
         report = campaign.Report()
         campaign.check_deployment_clearance(Path("mission.ini"), sections, {}, ROOT, report)
         self.assertTrue(any("submarine" in error for error in report.errors))
-        self.assertTrue(any("Taskforce2Vessel1" in error for error in report.errors))
+        self.assertTrue(any("surface ship" in error for error in report.errors))
+
+    def test_surface_deployment_bands_use_actual_mission_positions(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_surface_deployment_bands(path, sections, report)
+                self.assertFalse(report.errors, report.errors)
+
+                modified = deepcopy(sections)
+                map_lat = float(modified["Environment"]["MapCenterLatitude"])
+                map_lon = float(modified["Environment"]["MapCenterLongitude"])
+                zone = modified["Zone_Deployment"]
+                zone_lat, zone_lon = map(float, zone["GeoPoint"].split(",")[:2])
+                longitude_scale = 60 * math.cos(math.radians(map_lat))
+                east = (zone_lon - map_lon) * longitude_scale
+                north = (zone_lat - map_lat) * 60
+                forward = campaign.SURFACE_DEPLOYMENT_GROUPS[int(path.name[:2])]["forward"][0]
+                modified[forward]["RelativePositionInNM"] = f"{east},0,{north}"
+                report = campaign.Report()
+                campaign.check_surface_deployment_bands(path, modified, report)
+                self.assertTrue(any("forward group clearance" in error for error in report.errors))
+
+    def test_awacs_and_type_052b_escort_positions_and_routes_are_preserved(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            mission = int(path.name[:2])
+            sections = campaign.parse_ini(path, campaign.Report())
+            escort = next(
+                values for name, values in sections.items()
+                if re.fullmatch(r"Taskforce2Vessel\d+", name)
+                and values.get("Type") == campaign.AWACS_ESCORT_TYPE_ID
+            )
+            awacs = next(
+                values for name, values in sections.items()
+                if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+                and values.get("Type") == "plaaf_kj100a"
+            )
+            with self.subTest(mission=mission):
+                self.assertEqual(
+                    tuple(escort.get(key, "") for key in
+                          ("RelativePositionInNM", "Heading", "Waypoints")),
+                    ESCORT_KJ_BASELINE[mission][0],
+                )
+                self.assertEqual(
+                    tuple(awacs.get(key, "") for key in
+                          ("RelativePositionInNM", "Heading", "Waypoints")),
+                    ESCORT_KJ_BASELINE[mission][1],
+                )
+
+    def test_contact_ellipse_covers_combat_ships_and_separate_escort(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_estimated_map_symbols(path, sections, report)
+                self.assertFalse(report.errors, report.errors)
+                modified = deepcopy(sections)
+                modified["MapSymbol_AWACSEscortArea"]["GeoPoint"] = "0,0"
+                report = campaign.Report()
+                campaign.check_estimated_map_symbols(path, modified, report)
+                self.assertTrue(any("separate escort estimate" in error for error in report.errors))
 
     def test_submarine_route_checks_intermediate_water(self):
         sections = {
@@ -140,6 +264,42 @@ class CampaignValidationTests(unittest.TestCase):
                           side_effect=lambda terrain, lat, lon: 5 if 0.45 < lon < 0.55 else -30):
             campaign.check_surface_terrain(Path("mission.ini"), sections, b"", report)
         self.assertTrue(any("submarine route" in error for error in report.errors))
+
+    def test_surface_route_requires_safe_start_and_intermediate_depth(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Taskforce2Vessel1": {
+                "RelativePositionInNM": "0,0,0",
+                "Waypoints": "1,0,0",
+                "Telegraph": "2",
+            },
+        }
+        report = campaign.Report()
+        with patch.object(
+            campaign,
+            "lowres_elevation",
+            side_effect=lambda terrain, lat, lon: 0 if 0.003 < lon < 0.014 else -100,
+        ):
+            campaign.check_surface_terrain(Path("mission.ini"), sections, b"", report)
+        self.assertTrue(any("route leg" in error and "water clearance" in error
+                            for error in report.errors))
+
+    def test_hostile_surface_ship_must_have_a_route_and_positive_telegraph(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Taskforce2Vessel1": {
+                "RelativePositionInNM": "0,0,0",
+                "Waypoints": "",
+                "Telegraph": "0",
+            },
+        }
+        report = campaign.Report()
+        with patch.object(campaign, "lowres_elevation", return_value=-100):
+            campaign.check_surface_terrain(Path("mission.ini"), sections, b"", report)
+        self.assertTrue(any("hostile ship must have a movement route" in error
+                            for error in report.errors))
+        self.assertTrue(any("hostile ship must have a positive Telegraph" in error
+                            for error in report.errors))
 
     def test_late_missions_retain_defensive_ecm(self):
         assets = [
@@ -263,6 +423,39 @@ class CampaignValidationTests(unittest.TestCase):
                 values = sections[f"Mission{index}"]
                 self.assertEqual(values.get("TaskForceModeDeploymentZoneRestrictions"), "False")
         self.assertFalse(report.errors)
+
+    def test_submarine_deployment_zone_is_map_wide_and_separate(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_submarine_deployment_zone(path, sections, report)
+                self.assertFalse(report.errors, report.errors)
+                self.assertEqual(sections["Zone_Deployment"]["AllowedUnitTypes"], "Vessel")
+                self.assertEqual(
+                    sections["Zone_SubmarineDeployment"]["AllowedUnitTypes"], "Submarine"
+                )
+
+    def test_submarine_deployment_zone_rejects_small_or_shared_zone(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Zones": {"Zone1": "Zone_Deployment", "Zone2": "Zone_SubmarineDeployment"},
+            "Zone_Deployment": {"AllowedUnitTypes": "Vessel"},
+            "Zone_SubmarineDeployment": {
+                "Type": "Deployment", "Shape": "Rectangle", "GeoPoint": "0,0",
+                "WidthNm": "1000", "HeightNm": "1000", "AllowedUnitTypes": "Submarine",
+            },
+        }
+        report = campaign.Report()
+        campaign.check_submarine_deployment_zone(Path("mission.ini"), sections, report)
+        self.assertFalse(report.errors)
+
+        sections["Zone_SubmarineDeployment"]["WidthNm"] = "32"
+        sections["Zone_SubmarineDeployment"]["AllowedUnitTypes"] = "Vessel,Submarine"
+        report = campaign.Report()
+        campaign.check_submarine_deployment_zone(Path("mission.ini"), sections, report)
+        self.assertTrue(any("at least 1000 NM" in error for error in report.errors))
+        self.assertTrue(any("must allow submarines only" in error for error in report.errors))
 
 
 if __name__ == "__main__":
