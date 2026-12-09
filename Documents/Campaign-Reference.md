@@ -26,9 +26,13 @@ This is an evidence-led compatibility draft. `[DOCUMENTED]` means supported by a
 | SSN | `usn_ssn_los_angeles_flt2_90`, Variants1/3 | Dates cover 2005. | [FILE] Default tube/VLS ammunition references and configured ranges are in the naval inventory below; roster price 210. | [FILE] |
 | SSN | `usn_ssn_los_angeles_flt3_90`, Variants9/12 | Dates cover 2005. | [FILE] Default tube/VLS ammunition references and configured ranges are in the naval inventory below; roster price 215. | [FILE] |
 | SSN | `usn_ssn_virginia_block1`, Variant1 | Entered service in 2004. | [FILE] Default weapon references and configured ranges, including date-based ammunition mappings, are in the naval inventory below; roster price 260. | [DOCUMENTED] service-era basis; [FILE] provider. |
-| JMSDF | `jmsdf_ddg_tachikaze_84`, `jmsdf_ddh_haruna`, `jmsdf_dd_hatsuyuki` | Base-game variants require per-variant 2005 check. | [FILE] Default hull weapon fits and configured ammunition ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] |
+| JMSDF | `jmsdf_ddg_tachikaze_84`, `jmsdf_ddh_haruna`, `jmsdf_dd_hatsuyuki` | Selected base-game variants' stated dates include the 2005 campaign year. Haruna entered service in 1973. | [FILE] Default hull weapon fits and configured ammunition ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] |
 | JMSDF submarine | `jmsdf_ss_yushio`, Variants8-10 | Per-variant 2005 fit must be checked. | [FILE] Default tube ammunition references and configured ranges are in the naval inventory below; runtime fit remains [UNKNOWN]. | [FILE] |
-| RAN frigate | `ran_ffg_adelaide_shorthull`, Variants2/3 | Only this RAN hull class screened to 2005; [UNKNOWN] exact refit/configuration. | [FILE] Default hull weapon fit and configured ammunition ranges are in the naval inventory below; sensors and Seahawk fit remain [UNKNOWN]. | [FILE] and [ASSESSMENT]. |
+| JMSDF destroyer | `jmsdf_dd_yamagumo`, Variants5/6 | Installed dates are 1974-2005 and 1978-2005; added as period-appropriate older hulls. | [FILE] Variant dates; loadout and effective fit remain [UNKNOWN]. | [FILE] base-game variant file. |
+| RAN frigate | `ran_ffg_adelaide_shorthull`, Variants2/3; `ran_ffg_adelaide_93`, Variants1-6 | Base-game and Workshop Adelaide variants cover the 2005 campaign year. | [FILE] Workshop hull variants and dates; exact 2005 refit/configuration remains [UNKNOWN]. | [FILE] base game and Royal Australian Defence Forces Workshop package (`3455404959`). |
+| RAN amphibious ship | `ran_lsh_tobruk`, Variant1 | Installed date range is 1981-2015. | [FILE] Variant date; loadout and effective fit remain [UNKNOWN]. | [FILE] Royal Australian Defence Forces Workshop package (`3455404959`). |
+| RAN patrol boat | `ran_pb_fremantle`, Variants1-15 | Installed variant dates include 2005. | [FILE] Variant dates; small-ship fit and effective cost remain [UNKNOWN]. | [FILE] Royal Australian Defence Forces Workshop package (`3455404959`). |
+| RAN submarine | `ran_ssg_collins`, Variants1-6 | Hull dates range from 1996 to 2003. Only the `Default` loadout is dated by 2005; later refits are dated 2008, 2014 and 2022. | [FILE] Inventory loadout dates; actual store restriction and runtime fit remain [UNKNOWN]. | [FILE] Modern Royal Australian Navy Workshop package (`3820759806`). |
 | Helicopter | `usn_sh-60b_late`, Squadron1/4/8 / `usmc_ah-1w_late`, Squadron1 | Mod asset dates require per-squadron verification. | [UNKNOWN] weapons and quantity. Roster prices 25/22. | [FILE] |
 | Aircraft | `usn_fa-18c(n)`, `usn_fa-18f`, `usn_fa-18e`, Squadrons1-2 | F/A-18E is a 1999 entry; F/A-18C(N)/F and exact 2005 fits remain [UNKNOWN]. | [UNKNOWN] loadout variants, stores and squadron size. Roster prices 40/48/50. | [FILE] + [ASSESSMENT]. |
 | Aircraft | `usn_p-3c`, `usn_s-3a`, `usn_e-2c`, `usn_ea-6b` | File end dates do not reflect every real-world front-line retirement. | [UNKNOWN] exact in-game stores and 2005 availability. | [ASSESSMENT]; service facts from historical knowledge. |
@@ -60,7 +64,7 @@ This is an evidence-led compatibility draft. `[DOCUMENTED]` means supported by a
 
 ## Naval weapon inventory and configured ranges
 
-Static inventory of the default weapon fit for each naval unit in the player roster or fixed enemy order of battle. Each row is one weapon/ammunition type to make the fit easier to scan.
+Static inventory of inspected default weapon fits for player units and the fixed enemy order of battle. The newly added optional RAN hulls are date-screened in the roster table above, but their weapon fits and ammunition ranges have not yet been audited here. Each row is one weapon/ammunition type to make the inspected fits easier to scan.
 
 - Selected variants map to the `Default` loadout. Ammunition IDs come from each unit's weapon and magazine definitions.
 - In the tables, `V` means Variant (for example, `V1-3` means Variants 1 through 3).
@@ -214,8 +218,9 @@ The data is drawn from `WeaponSystem` and referenced magazine sections in select
 
 ## Stores, loadouts and campaign settings
 
-- [FILE] `MaxLoadoutYear=2005` is set in `campaign.ini`.
-- [UNKNOWN] Whether this setting restricts actual player ship/carrier stores in the installed build.
+- [FILE] `MaxLoadoutYear=2005` is set in `campaign.ini`; the player roster includes older Japanese hulls and Australian hulls with variant dates through 2005.
+- [FILE] Collins-class submarine loadout metadata dates `Default` to 1996 and its other named refits to 2008, 2014 and 2022. The roster exposes the hulls; the 2005 campaign cap is intended to keep those later loadouts out.
+- [UNKNOWN] Whether this setting restricts the actual player loadout choices or carrier stores in the installed build; runtime period filtering has not been verified.
 - [UNKNOWN] Whether carrier ammunition stores can be edited. Do not claim that purchase, `MaxLoadoutYear` or `PurchaseLoadouts=True` enforces period-correct stores.
 - [FILE] Campaign roster explicit prices exist for Euromod units that lack confirmed `[TaskForce]` costs.
 - [UNKNOWN] Effective Builder prices, loadout prices and repair/rearm costs.
@@ -233,6 +238,8 @@ The current player roster and mission files directly reference units from the fo
 | [Modern PLAN Systems / PLAN Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3775128499) | `3775128499` | PLAN ships |
 | [Red Storm Arsenal](https://steamcommunity.com/sharedfiles/filedetails/?id=3413868677) | `3413868677` | KJ-100A reconnaissance aircraft used in every mission |
 | [Modern PLAAF Systems / PLAAF Aircraft Pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3812111085) | `3812111085` | J-10A entries in Missions 8-10 |
+| [Royal Australian Defence Forces](https://steamcommunity.com/sharedfiles/filedetails/?id=3455404959) | `3455404959` | Player Adelaide-class frigate, Tobruk amphibious ship and Fremantle patrol boat options |
+| [Euromod - Modern Royal Australian Navy](https://steamcommunity.com/sharedfiles/filedetails/?id=3820759806) | `3820759806` | Player Collins-class submarine options |
 
 Korean Crisis (`3596064869`) was part of the earlier four-mission/North Korea concept but its assets are not referenced by the current ten mission files or player roster. It is not a current campaign-specific requirement. No Workshop or user mod configuration has been changed as part of this documentation consolidation.
 
@@ -270,13 +277,13 @@ The authoritative authored roster and price overrides are in `campaigns/pacific-
 |---|---|---|
 | Persistent player force | All missions use `Generated`; `Taskforce1Vessel1` is the player anchor. | Generated placement, player-selected composition, identity/loss carryover and save/reload. |
 | Player submarines | Campaign flags and roster entries offer submarines from Mission 2 onward. | Builder placement, generated identity, control, loadout and persistence. Submarine participation is an open blocker, not guaranteed. |
-| Player air operations | Friendly airfield preparation is configured in each mission. Missions 2-10 define Air Tasking rows for two Fighter/CAP aircraft with `AirToAir` loadouts and one MPA/Recon aircraft with the `Recon` loadout; the player selects from available, unassigned campaign aircraft. Enemy aircraft are finite placed entries with timed activation. | Airbase preparation, launch/recovery, carrier assignment, tasking, sortie size, AI, fuel and rearm remain unverified in-game. |
+| Player air operations | Friendly airfield preparation is configured in each mission. Missions 2-10 define Air Tasking rows for two Fighter/CAP aircraft with `AirToAir` loadouts and one MPA/Recon aircraft with the `Recon` loadout; the player selects from available, unassigned campaign aircraft. Their mission-file starts are authored within 5 nm of the player fleet anchor, but whether the game honors those coordinates is [UNKNOWN]. Enemy aircraft are finite placed entries enabled in timed groups of two or more; bomber attack groups include fighter cover and other fighter groups are staggered. | Airbase preparation, launch/recovery, carrier assignment, tasking, authored Air Tasking placement, sortie size, enemy AI coordination, fuel and rearm remain unverified in-game. |
 | Naval weapon ranges | Default weapon-system, magazine and ammunition references for every rostered player and fixed enemy naval unit are listed above; missile launch ranges, projectile travel ranges and torpedo run distances are distinguished. | Runtime loadout selection, detection/cueing, practical engagement range, accuracy, firing, reload and damage/effectiveness. |
 | Coastal radar | Cross Slot is a configured surface-search radar with 80 km maximum range. | Runtime detection, contact quality, data sharing and cueing. |
 | Coastal missile | HY-2 ammunition has file-defined 50 nm maximum launch and 15 nm active-seeker ranges; launcher has visual sensing. | Target acquisition, launch, practical range, external cueing and effectiveness. |
 | Air defence | Missions 4, 6, 7, 9 and 10 use an SA-2 unit as an explicitly limited HQ-2 gameplay proxy; Type 65 is local AAA. | Faction override, radar/SAM acquisition and firing, gun engagement, terrain, and damage/destruction. |
-| Objectives and defeat | Mission INIs author designated hostile-unit objectives, escort/arrival conditions where applicable, and task-force-loss defeat conditions. | Trigger behavior, player attribution, debriefs, retries and reward/progression persistence. |
+| Objectives and defeat | Mission INIs require every hostile surface ship, plus the Han submarine in Missions 3, 9 and 10; escort/arrival and task-force-loss conditions apply where authored. | Trigger behavior, player attribution, debriefs, retries and reward/progression persistence. |
 | Map overlays and zones | Briefing/campaign-map graphics show estimated force spreads, threat envelopes and reference points. | Rendering, placement UI restrictions and whether any graphic corresponds to an engine-enforced zone. Graphics are not gameplay logic. |
 | Balance/economy | Easy, Moderate and Difficult point, cap, airwing and repair settings plus fixed mission rewards are configured. | Effective Builder pricing, stores, repairs/rearm, affordability, balance and campaign completion. |
 
-Static inspection cannot establish runtime behavior. The current validator also has known errors; see [Tasks.md](Tasks.md) before treating any check as passing.
+Static inspection cannot establish runtime behavior. The current static validator passes with no errors; remaining warnings identify inventory/evidence gaps and the low-resolution terrain limit. Runtime behavior is not established; see [Tasks.md](Tasks.md).

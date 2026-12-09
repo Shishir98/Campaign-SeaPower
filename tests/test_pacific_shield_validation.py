@@ -2,6 +2,7 @@ import math
 import re
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
@@ -12,50 +13,6 @@ import validate_pacific_shield as campaign
 
 ROOT = Path(__file__).resolve().parents[1]
 MISSIONS = ROOT / "campaigns" / "pacific-shield" / "missions"
-ESCORT_KJ_BASELINE = {
-    1: (
-        ("217,0,203", "30", "218,0,203|217,0,204|216,0,203|217,0,202|218,0,203|Loop"),
-        ("205.11,28000,205.33", "120", "225.89,28000,193.33|229.89,28000,200.26|209.11,28000,212.26|205.11,28000,205.33|Loop"),
-    ),
-    2: (
-        ("104,0,199", "15", "105,0,199|104,0,200|103,0,199|104,0,198|105,0,199|Loop"),
-        ("91.00,28000,198.51", "105", "114.18,28000,192.30|116.25,28000,200.02|93.07,28000,206.24|91.00,28000,198.51|Loop"),
-    ),
-    3: (
-        ("233,0,118", "45", "234,0,118|233,0,119|232,0,118|233,0,117|234,0,118|Loop"),
-        ("221.42,28000,123.40", "135", "238.40,28000,106.42|244.05,28000,112.08|227.08,28000,129.05|221.42,28000,123.40|Loop"),
-    ),
-    4: (
-        ("256,0,92", "50", "257,0,92|256,0,93|255,0,92|256,0,91|257,0,92|Loop"),
-        ("245.53,28000,99.10", "140", "260.95,28000,80.71|267.08,28000,85.86|251.65,28000,104.24|245.53,28000,99.10|Loop"),
-    ),
-    5: (
-        ("-63,0,228", "330", "-62,0,228|-63,0,229|-64,0,228|-63,0,227|-62,0,228|Loop"),
-        ("-70.89,28000,218.33", "60", "-50.11,28000,230.33|-54.11,28000,237.26|-74.89,28000,225.26|-70.89,28000,218.33|Loop"),
-    ),
-    6: (
-        ("-216,0,33", "290", "-215,0,33|-216,0,34|-217,0,33|-216,0,32|-215,0,33|Loop"),
-        ("-216.35,28000,20.09", "20", "-208.14,28000,42.64|-215.66,28000,45.38|-223.87,28000,22.83|-216.35,28000,20.09|Loop"),
-    ),
-    7: (
-        ("77,0,-250", "185", "78,0,-250|77,0,-249|76,0,-250|77,0,-251|78,0,-250|Loop"),
-        ("88.91,28000,-246.86", "275", "65.00,28000,-244.77|64.30,28000,-252.74|88.21,28000,-254.83|88.91,28000,-246.86|Loop"),
-    ),
-    8: (
-        ("-22,0,244", "345", "-21,0,244|-22,0,245|-23,0,244|-22,0,243|-21,0,244|Loop"),
-        ("-32.08,28000,237.30", "75", "-8.90,28000,243.51|-10.97,28000,251.24|-34.15,28000,245.02|-32.08,28000,237.30|Loop"),
-    ),
-    9: (
-        ("-103,0,-138", "240", "-102,0,-138|-103,0,-137|-104,0,-138|-103,0,-139|-102,0,-138|Loop"),
-        ("-93.33,28000,-145.89", "330", "-105.33,28000,-125.11|-112.26,28000,-129.11|-100.26,28000,-149.89|-93.33,28000,-145.89|Loop"),
-    ),
-    10: (
-        ("118,0,191", "20", "119,0,191|118,0,192|117,0,191|118,0,190|119,0,191|Loop"),
-        ("105.09,28000,191.35", "110", "127.64,28000,183.14|130.38,28000,190.66|107.83,28000,198.87|105.09,28000,191.35|Loop"),
-    ),
-}
-
-
 class CampaignValidationTests(unittest.TestCase):
     def test_inventory_ignores_rows_outside_load_order(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -161,6 +118,11 @@ class CampaignValidationTests(unittest.TestCase):
                 self.assertNotIn("Action_EndMission", loss_trigger)
                 kill_trigger = sections[victory["Condition_Condition1_Triggers"]]
                 targets = kill_trigger["Condition_Condition1_Units"].split(",")
+                expected_targets = sorted(
+                    name for name in sections
+                    if re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", name)
+                )
+                self.assertEqual(sorted(targets), expected_targets)
                 self.assertEqual(int(kill_trigger["Condition_Condition1_MinimumUnits"]), len(targets))
                 self.assertIn("Trigger2", arrival.get("Action_ReactivateTriggers", "").split(","))
                 self.assertIn("Trigger2", kill_trigger.get("Action_ReactivateTriggers", "").split(","))
@@ -190,7 +152,7 @@ class CampaignValidationTests(unittest.TestCase):
         self.assertTrue(any("submarine" in error for error in report.errors))
         self.assertTrue(any("surface ship" in error for error in report.errors))
 
-    def test_surface_deployment_bands_use_actual_mission_positions(self):
+    def test_surface_tactical_formations_use_actual_mission_positions(self):
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
             with self.subTest(mission=path.name):
@@ -206,50 +168,152 @@ class CampaignValidationTests(unittest.TestCase):
                 longitude_scale = 60 * math.cos(math.radians(map_lat))
                 east = (zone_lon - map_lon) * longitude_scale
                 north = (zone_lat - map_lat) * 60
-                forward = campaign.SURFACE_DEPLOYMENT_GROUPS[int(path.name[:2])]["forward"][0]
-                modified[forward]["RelativePositionInNM"] = f"{east},0,{north}"
+                group_data = campaign.parse_ini(
+                    path.parent.parent / campaign.SURFACE_TACTICAL_GROUPS_FILE,
+                    campaign.Report(),
+                )[f"Mission{int(path.name[:2])}"]
+                first_group = next(
+                    value for key, value in group_data.items()
+                    if re.fullmatch(r"Group\d+", key) and value.startswith("FirstContact|")
+                )
+                member = first_group.split("|", 2)[2].split(",")[0]
+                modified[member]["RelativePositionInNM"] = f"{east + 1000},0,{north + 1000}"
                 report = campaign.Report()
                 campaign.check_surface_deployment_bands(path, modified, report)
-                self.assertTrue(any("forward group clearance" in error for error in report.errors))
+                self.assertTrue(any("formation" in error for error in report.errors))
 
-    def test_awacs_and_type_052b_escort_positions_and_routes_are_preserved(self):
+    def test_every_hostile_surface_ship_and_submarine_is_required(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            sections = campaign.parse_ini(path, campaign.Report())
+            report = campaign.Report()
+            campaign.check_all_hostile_units_required(path, sections, report)
+            with self.subTest(mission=path.name):
+                self.assertFalse(report.errors, report.errors)
+
+    def test_briefings_match_required_hostile_kill_policy(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            number = int(path.name[:2])
+            sections = campaign.parse_ini(path, campaign.Report())
+            briefing_ref = sections["Language_en"].get("MissionBriefingLeftPane", "")
+            briefing_path = ROOT / briefing_ref.replace("\\", "/")
+            text = " ".join(ET.parse(briefing_path).getroot().itertext())
+            with self.subTest(mission=number):
+                if number in (3, 9, 10):
+                    self.assertRegex(
+                        text,
+                        r"All hostile surface ships and the Han submarine are required kills[.;]",
+                    )
+                else:
+                    self.assertIn("All hostile surface ships are required kills.", text)
+                    self.assertNotIn("Han submarine", text)
+                self.assertNotIn("No aircraft or submarine is required for victory", text)
+
+    def test_surface_echelons_enforce_anchor_minimum_and_slava_rear_role(self):
+        path = MISSIONS / "05 Sensor Shadow.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        report = campaign.Report()
+        campaign.check_surface_deployment_bands(path, sections, report)
+        self.assertFalse(report.errors, report.errors)
+
+        modified = deepcopy(sections)
+        modified["Taskforce2Vessel1"]["RelativePositionInNM"] = "0,0,0"
+        report = campaign.Report()
+        campaign.check_surface_deployment_bands(path, modified, report)
+        self.assertTrue(any("FirstContact" in error for error in report.errors))
+
+    def test_first_contact_composition_and_approach_do_not_repeat_consecutively(self):
+        parsed = {
+            number: campaign.parse_ini(next(MISSIONS.glob(f"{number:02d} *.ini")), campaign.Report())
+            for number in range(1, 11)
+        }
+        report = campaign.Report()
+        campaign.check_first_contact_variety(parsed, ROOT, report)
+        self.assertFalse(report.errors, report.errors)
+
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            temp_missions = temp_root / "campaigns" / "pacific-shield" / "missions"
+            temp_missions.mkdir(parents=True)
+            (temp_missions.parent / campaign.SURFACE_TACTICAL_GROUPS_FILE).write_text(
+                "[Mission1]\nGroup1=FirstContact|north transit|Taskforce2Vessel1,Taskforce2Vessel2\n"
+                "[Mission2]\nGroup1=FirstContact|north transit|Taskforce2Vessel1,Taskforce2Vessel2\n",
+                encoding="utf-8",
+            )
+            (temp_missions / "01 One.ini").touch()
+            (temp_missions / "02 Two.ini").touch()
+            repeated = {
+                1: {
+                    "Taskforce2Vessel1": {"Type": "hull_a"},
+                    "Taskforce2Vessel2": {"Type": "hull_b"},
+                },
+                2: {
+                    "Taskforce2Vessel1": {"Type": "hull_a"},
+                    "Taskforce2Vessel2": {"Type": "hull_b"},
+                },
+            }
+            report = campaign.Report()
+            campaign.check_first_contact_variety(repeated, temp_root, report)
+            self.assertTrue(any("repeat the previous mission" in error for error in report.errors))
+
+    def test_player_air_tasking_starts_near_fleet_anchor(self):
         for path in sorted(MISSIONS.glob("*.ini")):
             mission = int(path.name[:2])
             sections = campaign.parse_ini(path, campaign.Report())
-            escort = next(
-                values for name, values in sections.items()
-                if re.fullmatch(r"Taskforce2Vessel\d+", name)
-                and values.get("Type") == campaign.AWACS_ESCORT_TYPE_ID
-            )
-            awacs = next(
-                values for name, values in sections.items()
-                if re.fullmatch(r"Taskforce2Aircraft\d+", name)
-                and values.get("Type") == "plaaf_kj100a"
-            )
+            report = campaign.Report()
+            campaign.check_air_operations(path, sections, None, report)
             with self.subTest(mission=mission):
-                self.assertEqual(
-                    tuple(escort.get(key, "") for key in
-                          ("RelativePositionInNM", "Heading", "Waypoints")),
-                    ESCORT_KJ_BASELINE[mission][0],
-                )
-                self.assertEqual(
-                    tuple(awacs.get(key, "") for key in
-                          ("RelativePositionInNM", "Heading", "Waypoints")),
-                    ESCORT_KJ_BASELINE[mission][1],
-                )
+                self.assertFalse(report.errors, report.errors)
+                if mission >= 2:
+                    modified = deepcopy(sections)
+                    modified["Taskforce1Aircraft3"]["RelativePositionInNM"] = "1000,10000,1000"
+                    report = campaign.Report()
+                    campaign.check_air_operations(path, modified, None, report)
+                    self.assertTrue(any("more than 10 NM" in error for error in report.errors))
+                    modified = deepcopy(sections)
+                    del modified["Taskforce1Aircraft3"]
+                    report = campaign.Report()
+                    campaign.check_air_operations(path, modified, None, report)
+                    self.assertTrue(any("expected two player CAP slots" in error
+                                        for error in report.errors))
 
-    def test_contact_ellipse_covers_combat_ships_and_separate_escort(self):
+    def test_map_display_policy_keeps_enemy_contacts_and_hides_tactical_overlays(self):
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
             with self.subTest(mission=path.name):
                 report = campaign.Report()
-                campaign.check_estimated_map_symbols(path, sections, report)
+                campaign.check_map_display_policy(path, sections, report)
                 self.assertFalse(report.errors, report.errors)
+
+                symbols = sections["MapSymbols"]
+                declared = {
+                    value for key, value in symbols.items()
+                    if re.fullmatch(r"Symbol\d+", key)
+                }
+                self.assertIn("MapSymbol_ContactArea", declared)
+                self.assertNotIn("MapSymbol_AWACSEscortArea", declared)
+                self.assertFalse(any(name.startswith((
+                    "MapSymbol_Estimated", "MapSymbol_AirApproach"
+                )) for name in declared))
+
                 modified = deepcopy(sections)
-                modified["MapSymbol_AWACSEscortArea"]["GeoPoint"] = "0,0"
+                modified["Taskforce2Vessel1"]["RelativePositionInNM"] = "10000,0,10000"
                 report = campaign.Report()
-                campaign.check_estimated_map_symbols(path, modified, report)
-                self.assertTrue(any("separate escort estimate" in error for error in report.errors))
+                campaign.check_map_display_policy(path, modified, report)
+                self.assertTrue(any("outside the contact estimate" in error
+                                    for error in report.errors))
+
+                modified = deepcopy(sections)
+                modified["MapSymbols"]["Symbol999"] = "MapSymbol_EstimatedHY2"
+                report = campaign.Report()
+                campaign.check_map_display_policy(path, modified, report)
+                self.assertTrue(any("tactical overlay" in error for error in report.errors))
+
+                modified = deepcopy(sections)
+                modified["Zone_SubmarineDeployment"]["VisibleIn"] = "CampaignMap,BriefingMap"
+                report = campaign.Report()
+                campaign.check_map_display_policy(path, modified, report)
+                self.assertTrue(any("submarine zone must appear only on the briefing map" in error
+                                    for error in report.errors))
 
     def test_submarine_route_checks_intermediate_water(self):
         sections = {
@@ -316,7 +380,7 @@ class CampaignValidationTests(unittest.TestCase):
         campaign.check_late_defensive_ecm(9, Path("mission.ini"), sections, ROOT, report)
         self.assertTrue(any("no active Soviet ECM" in error for error in report.errors))
 
-    def test_awacs_standoff_and_air_wave_diversity_regression(self):
+    def test_awacs_proximity_and_air_wave_diversity_regression(self):
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
             with self.subTest(mission=path.name):
@@ -331,7 +395,44 @@ class CampaignValidationTests(unittest.TestCase):
                 awacs["RelativePositionInNM"] = f"{anchor[0]},28000,{anchor[2]}"
                 report = campaign.Report()
                 campaign.check_air_operations(path, modified, None, report)
-                self.assertTrue(any("AWACS patrol violates" in error for error in report.errors))
+                self.assertTrue(any("AWACS patrol must remain" in error for error in report.errors))
+                modified = deepcopy(sections)
+                awacs = next(unit for name, unit in modified.items()
+                             if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+                             and unit.get("Type") == "plaaf_kj100a")
+                awacs["RelativePositionInNM"] = "1000,28000,1000"
+                report = campaign.Report()
+                campaign.check_air_operations(path, modified, None, report)
+                self.assertTrue(any("AWACS patrol must remain" in error for error in report.errors))
+                modified = deepcopy(sections)
+                modified["Taskforce2Aircraft999"] = deepcopy(
+                    next(unit for name, unit in modified.items()
+                         if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+                         and unit.get("Type") == "plaaf_kj100a")
+                )
+                report = campaign.Report()
+                campaign.check_air_operations(path, modified, None, report)
+                self.assertTrue(any("expected one AWACS patrol" in error for error in report.errors))
+                modified = deepcopy(sections)
+                awacs = next(unit for name, unit in modified.items()
+                             if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+                             and unit.get("Type") == "plaaf_kj100a")
+                awacs["RelativePositionInNM"] = re.sub(
+                    r"^([^,]+),\d+,(.+)$", r"\1,45000,\2", awacs["RelativePositionInNM"]
+                )
+                report = campaign.Report()
+                campaign.check_air_operations(path, modified, None, report)
+                self.assertTrue(any("fire-control radar horizon" in error for error in report.errors))
+                modified = deepcopy(sections)
+                for host_name, host_unit in modified.items():
+                    if host_unit.get("Type") in campaign.AWACS_HOST_UMBRELLA_NM:
+                        if re.fullmatch(r"Taskforce2Vessel\d+", host_name):
+                            host_unit["RelativePositionInNM"] = "2000,0,2000"
+                        elif re.fullmatch(r"Taskforce2LandUnit\d+", host_name):
+                            host_unit["GeoPosition"] = "0,0,grounded"
+                report = campaign.Report()
+                campaign.check_air_operations(path, modified, None, report)
+                self.assertTrue(any("not covered by any hostile" in error for error in report.errors))
                 modified = deepcopy(sections)
                 for name, unit in modified.items():
                     if re.fullmatch(r"Taskforce2Aircraft\d+", name) and unit.get("Disabled") == "True":
@@ -339,7 +440,8 @@ class CampaignValidationTests(unittest.TestCase):
                         unit["Waypoints"] = "0,5000,0"
                 report = campaign.Report()
                 campaign.check_air_operations(path, modified, None, report)
-                self.assertTrue(any("three separated bearings and altitudes" in error for error in report.errors))
+                self.assertTrue(any("separated bearings and multiple altitude profiles" in error
+                                    for error in report.errors))
 
     def test_recon_and_staged_air_waves_are_wired_in_each_mission(self):
         expected_loadouts = {
