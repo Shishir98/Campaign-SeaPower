@@ -130,7 +130,29 @@ AWACS_HOST_UMBRELLA_NM: dict[str, float] = {
 SURFACE_GROUP_MAX_RADIUS_NM = 15.0
 MIN_SURFACE_WATER_DEPTH_M = 50.0
 MIN_SURFACE_SHORE_CLEARANCE_NM = 10.0
+MIN_HIRES_SURFACE_WATER_DEPTH_M = 40.0
+MIN_HIRES_SURFACE_SHORE_CLEARANCE_NM = 6.0
+MIN_HIRES_ANCHOR_SHORE_CLEARANCE_NM = 10.0
+MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M = 35.0
+MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM = 10.0
 SURFACE_ROUTE_SAMPLE_NM = 0.25
+MAX_INITIAL_HEADING_MISMATCH_DEG = 25.0
+VALID_SET_SENSORS_TOKENS = {
+    "SurfaceSearch_On",
+    "SurfaceSearch_Off",
+    "AirSearch_On",
+    "AirSearch_Off",
+    "Sonar_On",
+    "Sonar_Off",
+    "Towed_On",
+    "Towed_Off",
+}
+PLAYER_ROSTER_LEGACY_AIRCRAFT_EXEMPTIONS = {
+    "usn_p-3c",
+    "usn_s-3a",
+    "usn_e-2c",
+    "usn_ea-6b",
+}
 AWACS_ESCORT_TYPE_ID = "plan_type_052b_2004"
 SURFACE_TACTICAL_GROUPS_FILE = "surface_tactical_groups.ini"
 ECHELON_BANDS_NM = {
@@ -473,7 +495,19 @@ def check_trigger_references(
         for condition in re.findall(r"<(Condition\d+)>", completed):
             if f"Condition_{condition}_Type" not in values:
                 report.error(f"{path.name} [{section_name}]: {condition} is used but has no Type")
+        for key, value in values.items():
+            if key in ("Action_Taskforce1_Message", "Action_Taskforce2_Message") or key.endswith("_AreaLabel"):
+                ref = value.strip()
+                if ref and ref not in sections.get("Language_en", {}) and f"{ref}_en" not in sections.get("Language_en", {}):
+                    report.error(f"{path.name} [{section_name}]: {key} reference {ref!r} is missing from [Language_en]")
+    language = sections.get("Language_en", {})
+    for objective in objectives:
+        if f"Objective_{objective}" not in language:
+            report.error(f"{path.name}: Objective_{objective} is missing from [Language_en]")
     for section_name, values in sections.items():
+        label_key = values.get("LabelKey", "").strip()
+        if label_key and f"{label_key}_en" not in language and label_key not in language:
+            report.error(f"{path.name} [{section_name}]: LabelKey {label_key!r} is missing from [Language_en]")
         for key, value in values.items():
             if key.startswith("HomeBase"):
                 ref = value.strip()
@@ -562,6 +596,30 @@ def check_geometry(
             report.error(f"{path.name}: airbase symbol exists without a land-unit entity")
         elif min(distance_nm(symbol_point[0], symbol_point[1], lat, lon) for _, lat, lon in candidates) > 1:
             report.error(f"{path.name}: airbase symbol does not match a land-unit GeoPosition")
+
+    destination_symbols = [
+        (name, values) for name, values in sections.items()
+        if name.startswith("MapSymbol_") and name.endswith("Destination")
+    ]
+    area_triggers = [
+        (name, values) for name, values in sections.items()
+        if TRIGGER_RE.match(name) and values.get("Condition_Condition1_Type") == "UnitsInTheArea"
+    ]
+    if destination_symbols and area_triggers:
+        map_longitude_scale = 60 * math.cos(math.radians(map_lat))
+        trigger_points = []
+        for _, trig_vals in area_triggers:
+            parsed = nm_positions(trig_vals.get("Condition_Condition1_PositionNM", ""))
+            if parsed and map_longitude_scale > 0:
+                trigger_points.append((map_lat + parsed[0][1] / 60, map_lon + parsed[0][0] / map_longitude_scale))
+        for sym_name, sym_vals in destination_symbols:
+            sym_geo = sym_vals.get("GeoPoint", "").split(",")
+            sym_lat = as_float(sym_geo[0]) if len(sym_geo) >= 2 else None
+            sym_lon = as_float(sym_geo[1]) if len(sym_geo) >= 2 else None
+            if sym_lat is None or sym_lon is None:
+                report.error(f"{path.name} [{sym_name}]: destination symbol has invalid GeoPoint")
+            elif trigger_points and min(distance_nm(sym_lat, sym_lon, t_lat, t_lon) for t_lat, t_lon in trigger_points) > 0.5:
+                report.error(f"{path.name} [{sym_name}]: destination symbol does not align with UnitsInTheArea trigger")
 
 
 def check_map_display_policy(
@@ -675,6 +733,135 @@ def check_map_display_policy(
 
 LOWRES_GRID_WIDTH = 7200
 LOWRES_GRID_HEIGHT = 3600
+HIRES_TILE_SAMPLES = 2400
+HIRES_SAMPLES_PER_DEGREE = 120
+
+
+def decompress_lz4_block(source: bytes, expected_bytes: int = HIRES_TILE_SAMPLES * HIRES_TILE_SAMPLES * 2) -> bytes:
+    output = bytearray()
+    index = 0
+    length = len(source)
+    while index < length and len(output) < expected_bytes:
+        token = source[index]
+        index += 1
+        literal_length = token >> 4
+        if literal_length == 15:
+            while index < length:
+                extra = source[index]
+                index += 1
+                literal_length += extra
+                if extra != 255:
+                    break
+        if literal_length:
+            output.extend(source[index : index + literal_length])
+            index += literal_length
+        if index >= length or len(output) >= expected_bytes:
+            break
+        offset = source[index] | (source[index + 1] << 8)
+        index += 2
+        if offset <= 0 or offset > len(output):
+            raise ValueError(f"invalid LZ4 match offset {offset}")
+        match_length = (token & 0x0F) + 4
+        if (token & 0x0F) == 15:
+            while index < length:
+                extra = source[index]
+                index += 1
+                match_length += extra
+                if extra != 255:
+                    break
+        start = len(output) - offset
+        if offset >= match_length:
+            output.extend(output[start : start + match_length])
+        else:
+            pattern = bytes(output[start : start + offset])
+            repeats, remainder = divmod(match_length, offset)
+            output.extend(pattern * repeats)
+            if remainder:
+                output.extend(pattern[:remainder])
+    return bytes(output[:expected_bytes])
+
+
+class HighResTerrain:
+    """Lazy reader for Sea Power's 1/120-degree (~0.5 NM) LZ4 terrain tiles."""
+
+    def __init__(self, data_dir: Path, report: Report) -> None:
+        self.data_dir = data_dir
+        self.report = report
+        self._tiles: dict[tuple[int, int], tuple[int, ...] | None] = {}
+        self.available = any(data_dir.glob("y*x*.lz4")) if data_dir.is_dir() else False
+        if not self.available:
+            report.warn(f"high-resolution terrain validation skipped: no y*x*.lz4 tiles found in {data_dir}")
+
+    def _tile(self, y_index: int, x_index: int) -> tuple[int, ...] | None:
+        key = (y_index, x_index)
+        if key not in self._tiles:
+            tile_path = self.data_dir / f"y{y_index}x{x_index:02d}.lz4"
+            if not tile_path.is_file():
+                self._tiles[key] = None
+            else:
+                try:
+                    raw = decompress_lz4_block(tile_path.read_bytes())
+                    expected = HIRES_TILE_SAMPLES * HIRES_TILE_SAMPLES * 2
+                    if len(raw) < expected:
+                        self.report.error(f"{tile_path}: truncated high-resolution terrain tile ({len(raw)} bytes)")
+                        self._tiles[key] = None
+                    else:
+                        self._tiles[key] = struct.unpack(f"<{HIRES_TILE_SAMPLES * HIRES_TILE_SAMPLES}h", raw[:expected])
+                except (OSError, ValueError, struct.error) as exc:
+                    self.report.error(f"{tile_path}: cannot decode high-resolution terrain tile: {exc}")
+                    self._tiles[key] = None
+        return self._tiles[key]
+
+    def elevation(self, latitude: float, longitude: float) -> int | None:
+        if not self.available or not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            return None
+        y_index = min(9, max(1, int((90.0 - latitude) // 20) + 1))
+        x_index = min(18, max(1, int((longitude + 180.0) // 20) + 1))
+        grid = self._tile(y_index, x_index)
+        if grid is None:
+            return None
+        north_edge = 90.0 - (y_index - 1) * 20.0
+        west_edge = -180.0 + (x_index - 1) * 20.0
+        row = min(HIRES_TILE_SAMPLES - 1, max(0, int((north_edge - latitude) * HIRES_SAMPLES_PER_DEGREE)))
+        col = min(HIRES_TILE_SAMPLES - 1, max(0, int((longitude - west_edge) * HIRES_SAMPLES_PER_DEGREE)))
+        return grid[row * HIRES_TILE_SAMPLES + col]
+
+    def land_clearance_nm(self, latitude: float, longitude: float, search_nm: float = 10.5) -> float:
+        if not self.available:
+            return math.inf
+        longitude_scale = 60 * math.cos(math.radians(latitude))
+        if longitude_scale <= 0:
+            return math.inf
+        delta_lat = search_nm / 60.0
+        delta_lon = search_nm / longitude_scale
+        lat_start = latitude - delta_lat
+        lon_start = longitude - delta_lon
+        lat_steps = int(math.ceil(2 * delta_lat * HIRES_SAMPLES_PER_DEGREE))
+        lon_steps = int(math.ceil(2 * delta_lon * HIRES_SAMPLES_PER_DEGREE))
+        clearance = math.inf
+        for r_step in range(lat_steps + 1):
+            sample_lat = lat_start + r_step / HIRES_SAMPLES_PER_DEGREE
+            north_nm = (latitude - sample_lat) * 60.0
+            if abs(north_nm) >= clearance:
+                continue
+            y_index = min(9, max(1, int((90.0 - sample_lat) // 20) + 1))
+            north_edge = 90.0 - (y_index - 1) * 20.0
+            row = min(HIRES_TILE_SAMPLES - 1, max(0, int((north_edge - sample_lat) * HIRES_SAMPLES_PER_DEGREE)))
+            row_offset = row * HIRES_TILE_SAMPLES
+            for c_step in range(lon_steps + 1):
+                sample_lon = lon_start + c_step / HIRES_SAMPLES_PER_DEGREE
+                x_index = min(18, max(1, int((sample_lon + 180.0) // 20) + 1))
+                grid = self._tile(y_index, x_index)
+                if grid is None:
+                    continue
+                west_edge = -180.0 + (x_index - 1) * 20.0
+                col = min(HIRES_TILE_SAMPLES - 1, max(0, int((sample_lon - west_edge) * HIRES_SAMPLES_PER_DEGREE)))
+                if grid[row_offset + col] >= 0:
+                    east_nm = (longitude - sample_lon) * longitude_scale
+                    dist = math.hypot(north_nm, east_nm)
+                    if dist < clearance:
+                        clearance = dist
+        return clearance
 
 
 def load_lowres_terrain(path: Path, report: Report) -> bytes | None:
@@ -1493,7 +1680,7 @@ def check_air_operations(
             report.error(f"{mission_path.name}: expected two player CAP slots and one Recon slot")
         expected_slots = {
             "Taskforce1Aircraft1": ("CAP", "1"),
-            "Taskforce1Aircraft2": ("CAP", "2"),
+            "Taskforce1Aircraft2": ("CAP", "1"),
             "Taskforce1Aircraft3": ("Recon", "1"),
         }
         for name, (role, slot) in expected_slots.items():
@@ -1502,14 +1689,22 @@ def check_air_operations(
                     or values.get("TaskForceModeAirTaskingSlot") != slot):
                 report.error(f"{mission_path.name} [{name}]: incorrect player Air Tasking role or slot")
         for name, values in player_aircraft:
+            if values.get("RadarsActive", "").casefold() != "false":
+                report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft must start with RadarsActive=False")
             positions = nm_positions(values.get("RelativePositionInNM", ""))
             if len(positions) != 1:
                 report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft needs a fixed start position")
                 continue
             position = positions[0]
             distance = math.dist(position, anchor[0])
-            if distance > 10.0:
-                report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft starts more than 10 NM from the fleet anchor")
+            if not 15.0 <= distance <= 55.0:
+                report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft must start 15-55 NM from the fleet anchor")
+            if terrain is not None:
+                fields = values.get("RelativePositionInNM", "").split(",")
+                altitude = as_float(fields[1]) if len(fields) >= 3 else None
+                elevation = lowres_elevation(terrain, map_lat + position[1] / 60, map_lon + position[0] / longitude_scale)
+                if altitude is None or elevation is None or altitude < max(0, elevation) * 3.28084 + 1000:
+                    report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft lacks terrain clearance")
 
     awacs = sorted(
         [(name, values) for name, values in sections.items()
@@ -1537,7 +1732,7 @@ def check_air_operations(
         ) or (
             len(escort_patrol) >= 1 and not is_loop and route_length >= 10.0
         )
-        if (not ship or escort.get("RadarsActive") != "True"
+        if (not ship or escort.get("RadarsActive") != "False"
                 or escort.get("WeaponStatus") != "Free"
                 or not valid_route
                 or as_float(escort.get("Telegraph", "")) is None
@@ -1579,12 +1774,59 @@ def check_air_operations(
                 or flight.get("RadarsActive") != "True"):
             report.error(f"{mission_path.name} [{name}]: invalid active, finite-fuel AWACS patrol")
         else:
-            sampled_points: list[tuple[float, float]] = []
+            sampled_loop_points: list[tuple[float, float]] = []
             clearance_failed = False
             horizon_failed = False
+            terrain_failed = False
+            minimum_clearance, maximum_clearance = AWACS_DEPLOYMENT_CLEARANCE_NM
+            awacs_heading = as_float(flight.get("Heading"))
+            if awacs_heading is not None and math.dist(patrol[0], patrol[1]) > 0.1:
+                expected_bearing = math.degrees(
+                    math.atan2(patrol[1][0] - patrol[0][0], patrol[1][1] - patrol[0][1])
+                ) % 360
+                heading_diff = abs((awacs_heading % 360 - expected_bearing + 180) % 360 - 180)
+                if heading_diff > MAX_INITIAL_HEADING_MISMATCH_DEG:
+                    report.error(
+                        f"{mission_path.name} [{name}]: AWACS initial Heading={awacs_heading:g} "
+                        f"differs from transit bearing {expected_bearing:.0f} by {heading_diff:.0f} deg"
+                    )
+            transit_samples = max(1, math.ceil(math.dist(patrol[0], patrol[1])))
+            for step in range(transit_samples + 1):
+                fraction = step / transit_samples
+                east = patrol[0][0] + (patrol[1][0] - patrol[0][0]) * fraction
+                north = patrol[0][1] + (patrol[1][1] - patrol[0][1]) * fraction
+                sample_alt = patrol_altitudes[0] + (patrol_altitudes[1] - patrol_altitudes[0]) * fraction
+                transit_clearance = minimum_distance_to_deployment_zone_nm(
+                    zone_lat, zone_lon, width, height,
+                    map_lat + north / 60, map_lon + east / longitude_scale,
+                )
+                if not clearance_failed and (
+                    transit_clearance is None or transit_clearance < minimum_clearance or transit_clearance > 260.0
+                ):
+                    report.error(
+                        f"{mission_path.name} [{name}]: AWACS patrol must remain "
+                        f"{minimum_clearance:g}-260 NM from the deployment area on transit"
+                    )
+                    clearance_failed = True
+                transit_horizon_nm = 1.23 * (
+                    math.sqrt(SHIP_FIRE_CONTROL_MAST_FT) + math.sqrt(sample_alt)
+                )
+                if not horizon_failed and math.dist((east, north), anchor[0]) <= transit_horizon_nm:
+                    report.error(
+                        f"{mission_path.name} [{name}]: AWACS patrol enters shipboard "
+                        "fire-control radar horizon at mission start"
+                    )
+                    horizon_failed = True
+                if terrain is not None and not terrain_failed:
+                    elevation = lowres_elevation(terrain, map_lat + north / 60, map_lon + east / longitude_scale)
+                    if elevation is None or sample_alt < max(0, elevation) * 3.28084 + 1000:
+                        report.error(f"{mission_path.name} [{name}]: AWACS transit lacks terrain clearance")
+                        terrain_failed = True
+            loop_patrol = patrol[1:]
+            loop_altitudes = patrol_altitudes[1:]
             for (start, end), (start_alt, end_alt) in zip(
-                zip(patrol, patrol[1:]),
-                zip(patrol_altitudes, patrol_altitudes[1:]),
+                zip(loop_patrol, loop_patrol[1:]),
+                zip(loop_altitudes, loop_altitudes[1:]),
             ):
                 samples = max(1, math.ceil(math.dist(start, end)))
                 for step in range(samples + 1):
@@ -1592,12 +1834,11 @@ def check_air_operations(
                     east = start[0] + (end[0] - start[0]) * fraction
                     north = start[1] + (end[1] - start[1]) * fraction
                     sample_alt = start_alt + (end_alt - start_alt) * fraction
-                    sampled_points.append((east, north))
+                    sampled_loop_points.append((east, north))
                     clearance = minimum_distance_to_deployment_zone_nm(
                         zone_lat, zone_lon, width, height,
                         map_lat + north / 60, map_lon + east / longitude_scale,
                     )
-                    minimum_clearance, maximum_clearance = AWACS_DEPLOYMENT_CLEARANCE_NM
                     if not clearance_failed and (
                         clearance is None or clearance < minimum_clearance
                         or clearance > maximum_clearance
@@ -1616,8 +1857,13 @@ def check_air_operations(
                             "fire-control radar horizon at mission start"
                         )
                         horizon_failed = True
+                    if terrain is not None and not terrain_failed:
+                        elevation = lowres_elevation(terrain, map_lat + north / 60, map_lon + east / longitude_scale)
+                        if elevation is None or sample_alt < max(0, elevation) * 3.28084 + 1000:
+                            report.error(f"{mission_path.name} [{name}]: AWACS patrol loop lacks terrain clearance")
+                            terrain_failed = True
             if not any(
-                all(math.dist(point, host_pos) <= umbrella for point in sampled_points)
+                all(math.dist(point, host_pos) <= umbrella for point in sampled_loop_points)
                 for host_pos, umbrella in hosts
             ):
                 report.error(
@@ -1688,13 +1934,48 @@ def check_air_operations(
         report.error(f"{mission_path.name}: air waves require separated bearings and multiple altitude profiles")
 
 
+def check_waypoint_commands_and_heading(
+    mission_path: Path,
+    section_name: str,
+    values: dict[str, str],
+    report: Report,
+) -> None:
+    raw_waypoints = values.get("Waypoints", "").strip()
+    if raw_waypoints:
+        for chunk in raw_waypoints.split("|"):
+            if chunk.strip() == "Loop" or "/" not in chunk:
+                continue
+            for cmd in chunk.split("/")[1:]:
+                parts = [item.strip() for item in cmd.split(",") if item.strip()]
+                if not parts or parts[0] != "SetSensors" or len(parts) < 2 or any(
+                    token not in VALID_SET_SENSORS_TOKENS for token in parts[1:]
+                ):
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: invalid waypoint command {cmd!r}"
+                    )
+    start_pts = nm_positions(values.get("RelativePositionInNM", ""))
+    wp_pts = nm_positions(raw_waypoints)
+    heading = as_float(values.get("Heading"))
+    if start_pts and wp_pts and heading is not None and math.dist(start_pts[0], wp_pts[0]) > 0.1:
+        expected_bearing = math.degrees(
+            math.atan2(wp_pts[0][0] - start_pts[0][0], wp_pts[0][1] - start_pts[0][1])
+        ) % 360
+        heading_diff = abs((heading % 360 - expected_bearing + 180) % 360 - 180)
+        if heading_diff > MAX_INITIAL_HEADING_MISMATCH_DEG:
+            report.error(
+                f"{mission_path.name} [{section_name}]: initial Heading={heading:g} "
+                f"differs from initial waypoint bearing {expected_bearing:.0f} by {heading_diff:.0f} deg"
+            )
+
+
 def check_surface_terrain(
     mission_path: Path,
     sections: dict[str, dict[str, str]],
     terrain: bytes | None,
     report: Report,
+    hires_terrain: HighResTerrain | None = None,
 ) -> None:
-    if terrain is None:
+    if terrain is None and (hires_terrain is None or not hires_terrain.available):
         return
     environment = sections.get("Environment", {})
     center_lat = as_float(environment.get("MapCenterLatitude"))
@@ -1705,6 +1986,7 @@ def check_surface_terrain(
     longitude_scale = 60 * math.cos(math.radians(center_lat))
     for section_name, values in sections.items():
         if re.fullmatch(r"Taskforce2Submarine\d+", section_name):
+            check_waypoint_commands_and_heading(mission_path, section_name, values, report)
             positions = nm_positions(values.get("RelativePositionInNM", ""))
             positions += nm_positions(values.get("Waypoints", ""))
             if len(positions) < 2:
@@ -1716,16 +1998,26 @@ def check_surface_terrain(
                     fraction = step / samples
                     east = start[0] + (end[0] - start[0]) * fraction
                     north = start[1] + (end[1] - start[1]) * fraction
-                    elevation = lowres_elevation(
-                        terrain, center_lat + north / 60, center_lon + east / longitude_scale
-                    )
-                    if elevation is None or elevation > -20:
-                        report.error(
-                            f"{mission_path.name} [{section_name}]: submarine route samples "
-                            f"outside terrain or water shallower than 20 m ({elevation})"
-                        )
-                        break
+                    lat = center_lat + north / 60
+                    lon = center_lon + east / longitude_scale
+                    if terrain is not None:
+                        elevation = lowres_elevation(terrain, lat, lon)
+                        if elevation is None or elevation > -20:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: submarine route samples "
+                                f"outside terrain or water shallower than 20 m ({elevation})"
+                            )
+                            break
+                    if hires_terrain is not None and hires_terrain.available:
+                        hr_elevation = hires_terrain.elevation(lat, lon)
+                        if hr_elevation is None or hr_elevation > -20:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: submarine route samples "
+                                f"high-res water shallower than 20 m ({hr_elevation})"
+                            )
+                            break
         elif re.fullmatch(r"(?:Taskforce[12]|Neutral)Vessel\d+", section_name):
+            check_waypoint_commands_and_heading(mission_path, section_name, values, report)
             hostile = section_name.startswith("Taskforce2Vessel")
             if hostile:
                 waypoints = nm_positions(values.get("Waypoints", ""))
@@ -1739,6 +2031,11 @@ def check_surface_terrain(
                         f"{mission_path.name} [{section_name}]: hostile ship must have a positive Telegraph"
                     )
 
+            min_hires_shore = (
+                MIN_HIRES_ANCHOR_SHORE_CLEARANCE_NM
+                if section_name == "Taskforce1Vessel1"
+                else MIN_HIRES_SURFACE_SHORE_CLEARANCE_NM
+            )
             route_positions: list[tuple[float, float]] = []
             for field in ("RelativePositionInNM", "Waypoints"):
                 raw_position = values.get(field, "")
@@ -1758,80 +2055,131 @@ def check_surface_terrain(
                 for index, (east, north) in enumerate(positions, start=1):
                     latitude = center_lat + north / 60
                     longitude = center_lon + east / longitude_scale
-                    elevation = lowres_elevation(terrain, latitude, longitude)
                     location = f"{mission_path.name} [{section_name}] {field} point {index}"
-                    if elevation is None:
-                        report.error(f"{location}: coordinate falls outside the terrain raster")
-                    elif elevation >= 0:
-                        report.error(
-                            f"{location}: vessel position samples land at {elevation} m"
-                        )
-                    elif elevation > -MIN_SURFACE_WATER_DEPTH_M:
-                        report.error(
-                            f"{location}: water is shallower than "
-                            f"{MIN_SURFACE_WATER_DEPTH_M:g} m ({elevation} m)"
-                        )
-                    clearance = lowres_land_clearance_nm(terrain, latitude, longitude)
-                    if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
-                        report.error(
-                            f"{location}: only {clearance:.1f} NM from a land cell; "
-                            f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
-                        )
+                    if terrain is not None:
+                        elevation = lowres_elevation(terrain, latitude, longitude)
+                        if elevation is None:
+                            report.error(f"{location}: coordinate falls outside the terrain raster")
+                        elif elevation >= 0:
+                            report.error(
+                                f"{location}: vessel position samples land at {elevation} m"
+                            )
+                        elif elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{location}: water is shallower than "
+                                f"{MIN_SURFACE_WATER_DEPTH_M:g} m ({elevation} m)"
+                            )
+                        clearance = lowres_land_clearance_nm(terrain, latitude, longitude)
+                        if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
+                            report.error(
+                                f"{location}: only {clearance:.1f} NM from a land cell; "
+                                f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
+                            )
+                    if hires_terrain is not None and hires_terrain.available:
+                        hr_elev = hires_terrain.elevation(latitude, longitude)
+                        if hr_elev is None or hr_elev >= 0:
+                            report.error(
+                                f"{location}: vessel position samples high-res land at {hr_elev} m"
+                            )
+                        elif hr_elev > -MIN_HIRES_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{location}: high-res water is shallower than "
+                                f"{MIN_HIRES_SURFACE_WATER_DEPTH_M:g} m ({hr_elev} m)"
+                            )
+                        hr_clr = hires_terrain.land_clearance_nm(latitude, longitude, min_hires_shore + 0.5)
+                        if hr_clr < min_hires_shore:
+                            report.error(
+                                f"{location}: only {hr_clr:.1f} NM from high-res land; "
+                                f"minimum is {min_hires_shore:g} NM"
+                            )
 
-            for index, (start, end) in enumerate(zip(route_positions, route_positions[1:]), start=1):
+            segments = list(zip(route_positions, route_positions[1:]))
+            is_loop_closed = values.get("Waypoints", "").strip().endswith("|Loop") and len(route_positions) > 1
+            for index, (start, end) in enumerate(segments, start=1):
                 samples = max(1, math.ceil(math.dist(start, end) / SURFACE_ROUTE_SAMPLE_NM))
                 for step in range(samples + 1):
                     fraction = step / samples
                     east = start[0] + (end[0] - start[0]) * fraction
                     north = start[1] + (end[1] - start[1]) * fraction
-                    elevation = lowres_elevation(
-                        terrain, center_lat + north / 60, center_lon + east / longitude_scale
-                    )
-                    if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
-                        report.error(
-                            f"{mission_path.name} [{section_name}]: route leg {index} "
-                            f"has less than {MIN_SURFACE_WATER_DEPTH_M:g} m water clearance "
-                            f"({elevation} m)"
+                    lat = center_lat + north / 60
+                    lon = center_lon + east / longitude_scale
+                    if terrain is not None:
+                        elevation = lowres_elevation(terrain, lat, lon)
+                        if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: route leg {index} "
+                                f"has less than {MIN_SURFACE_WATER_DEPTH_M:g} m water clearance "
+                                f"({elevation} m)"
+                            )
+                            break
+                        clearance = lowres_land_clearance_nm(terrain, lat, lon)
+                        if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: route leg {index} "
+                                f"passes within {clearance:.1f} NM of land; "
+                                f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
+                            )
+                            break
+                    if hires_terrain is not None and hires_terrain.available:
+                        hr_elev = hires_terrain.elevation(lat, lon)
+                        if hr_elev is None or hr_elev > -MIN_HIRES_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: route leg {index} "
+                                f"has less than {MIN_HIRES_SURFACE_WATER_DEPTH_M:g} m high-res water clearance "
+                                f"({hr_elev} m)"
+                            )
+                            break
+                if hires_terrain is not None and hires_terrain.available:
+                    shore_samples = max(1, math.ceil(math.dist(start, end)))
+                    for step in range(shore_samples + 1):
+                        fraction = step / shore_samples
+                        east = start[0] + (end[0] - start[0]) * fraction
+                        north = start[1] + (end[1] - start[1]) * fraction
+                        hr_clr = hires_terrain.land_clearance_nm(
+                            center_lat + north / 60,
+                            center_lon + east / longitude_scale,
+                            min_hires_shore + 0.5,
                         )
-                        break
-                    clearance = lowres_land_clearance_nm(
-                        terrain, center_lat + north / 60,
-                        center_lon + east / longitude_scale,
-                    )
-                    if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
-                        report.error(
-                            f"{mission_path.name} [{section_name}]: route leg {index} "
-                            f"passes within {clearance:.1f} NM of land; "
-                            f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
-                        )
-                        break
-            if values.get("Waypoints", "").strip().endswith("|Loop") and len(route_positions) > 1:
+                        if hr_clr < min_hires_shore:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: route leg {index} "
+                                f"passes within {hr_clr:.1f} NM of high-res land; "
+                                f"minimum is {min_hires_shore:g} NM"
+                            )
+                            break
+            if is_loop_closed:
                 first, last = route_positions[1], route_positions[-1]
                 samples = max(1, math.ceil(math.dist(last, first) / SURFACE_ROUTE_SAMPLE_NM))
                 for step in range(samples + 1):
                     fraction = step / samples
                     east = last[0] + (first[0] - last[0]) * fraction
                     north = last[1] + (first[1] - last[1]) * fraction
-                    elevation = lowres_elevation(
-                        terrain, center_lat + north / 60, center_lon + east / longitude_scale
-                    )
-                    if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
-                        report.error(
-                            f"{mission_path.name} [{section_name}]: patrol loop has less than "
-                            f"{MIN_SURFACE_WATER_DEPTH_M:g} m water clearance ({elevation} m)"
-                        )
-                        break
-                    clearance = lowres_land_clearance_nm(
-                        terrain, center_lat + north / 60,
-                        center_lon + east / longitude_scale,
-                    )
-                    if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
-                        report.error(
-                            f"{mission_path.name} [{section_name}]: patrol loop passes within "
-                            f"{clearance:.1f} NM of land; "
-                            f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
-                        )
-                        break
+                    lat = center_lat + north / 60
+                    lon = center_lon + east / longitude_scale
+                    if terrain is not None:
+                        elevation = lowres_elevation(terrain, lat, lon)
+                        if elevation is None or elevation > -MIN_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: patrol loop has less than "
+                                f"{MIN_SURFACE_WATER_DEPTH_M:g} m water clearance ({elevation} m)"
+                            )
+                            break
+                        clearance = lowres_land_clearance_nm(terrain, lat, lon)
+                        if clearance < MIN_SURFACE_SHORE_CLEARANCE_NM:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: patrol loop passes within "
+                                f"{clearance:.1f} NM of land; "
+                                f"minimum is {MIN_SURFACE_SHORE_CLEARANCE_NM:g} NM"
+                            )
+                            break
+                    if hires_terrain is not None and hires_terrain.available:
+                        hr_elev = hires_terrain.elevation(lat, lon)
+                        if hr_elev is None or hr_elev > -MIN_HIRES_SURFACE_WATER_DEPTH_M:
+                            report.error(
+                                f"{mission_path.name} [{section_name}]: patrol loop has less than "
+                                f"{MIN_HIRES_SURFACE_WATER_DEPTH_M:g} m high-res water clearance ({hr_elev} m)"
+                            )
+                            break
         elif re.fullmatch(r"Taskforce[12]LandUnit\d+", section_name):
             parts = values.get("GeoPosition", "").split(",")
             if len(parts) < 2:
@@ -1845,20 +2193,29 @@ def check_surface_terrain(
                     f"{mission_path.name} [{section_name}]: invalid GeoPosition for terrain validation"
                 )
                 continue
-            elevation = lowres_elevation(terrain, latitude, longitude)
             location = f"{mission_path.name} [{section_name}] GeoPosition"
-            if elevation is None:
-                report.error(f"{location}: coordinate falls outside the terrain raster")
-            elif elevation < 1:
-                report.error(
-                    f"{location}: land unit requires at least 1 m elevation, found {elevation} m"
-                )
-            elif elevation < 30:
-                report.warn(
-                    f"{location}: only {elevation} m elevation in the low-resolution raster; "
-                    "verify the site in game"
-                )
+            if terrain is not None:
+                elevation = lowres_elevation(terrain, latitude, longitude)
+                if elevation is None:
+                    report.error(f"{location}: coordinate falls outside the terrain raster")
+                elif elevation < 1:
+                    report.error(
+                        f"{location}: land unit requires at least 1 m elevation, found {elevation} m"
+                    )
+                elif elevation < 30:
+                    report.warn(
+                        f"{location}: only {elevation} m elevation in the low-resolution raster; "
+                        "verify the site in game"
+                    )
+            if hires_terrain is not None and hires_terrain.available:
+                hr_elevation = hires_terrain.elevation(latitude, longitude)
+                if hr_elevation is None or hr_elevation < 1:
+                    report.error(
+                        f"{location}: land unit requires at least 1 m high-res elevation, found {hr_elevation} m"
+                    )
 
+    if "Zone_Deployment" not in sections:
+        return
     zone = sections.get("Zone_Deployment", {})
     point = zone.get("GeoPoint", "").split(",")
     latitude = as_float(point[0]) if len(point) >= 2 else None
@@ -1869,25 +2226,60 @@ def check_surface_terrain(
         report.error(f"{mission_path.name}: invalid deployment rectangle")
         return
     longitude_scale = 60 * math.cos(math.radians(latitude))
-    x_samples, z_samples = math.ceil(width * 2), math.ceil(height * 2)
-    shallowest = None
+    x_samples, z_samples = math.ceil(width), math.ceil(height)
+    shallowest_lr = None
+    shallowest_hr = None
+    min_zone_lr_shore = math.inf
     for x in range(x_samples + 1):
         for z in range(z_samples + 1):
             east = width * (x / x_samples - 0.5)
             north = height * (z / z_samples - 0.5)
-            elevation = lowres_elevation(
-                terrain, latitude + north / 60, longitude + east / longitude_scale
-            )
-            if elevation is None:
-                report.error(f"{mission_path.name}: deployment zone falls outside terrain raster")
-                return
-            if shallowest is None or elevation > shallowest:
-                shallowest = elevation
-    if shallowest is not None and shallowest > -20:
-        report.warn(
-            f"{mission_path.name}: deployment zone samples {shallowest} m elevation; "
-            "verify and relocate if necessary"
+            sample_lat = latitude + north / 60
+            sample_lon = longitude + east / longitude_scale
+            if terrain is not None:
+                elevation = lowres_elevation(terrain, sample_lat, sample_lon)
+                if elevation is None:
+                    report.error(f"{mission_path.name}: deployment zone falls outside terrain raster")
+                    return
+                if shallowest_lr is None or elevation > shallowest_lr:
+                    shallowest_lr = elevation
+                min_zone_lr_shore = min(min_zone_lr_shore, lowres_land_clearance_nm(terrain, sample_lat, sample_lon))
+            if hires_terrain is not None and hires_terrain.available:
+                hr_elev = hires_terrain.elevation(sample_lat, sample_lon)
+                if hr_elev is not None and (shallowest_hr is None or hr_elev > shallowest_hr):
+                    shallowest_hr = hr_elev
+    if shallowest_lr is not None and shallowest_lr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
+        report.error(
+            f"{mission_path.name}: deployment zone has water shallower than "
+            f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_lr} m)"
         )
+    if min_zone_lr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
+        report.error(
+            f"{mission_path.name}: deployment zone passes within {min_zone_lr_shore:.1f} NM of land; "
+            f"minimum is {MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:g} NM"
+        )
+    if hires_terrain is not None and hires_terrain.available:
+        if shallowest_hr is not None and shallowest_hr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
+            report.error(
+                f"{mission_path.name}: deployment zone has high-res water shallower than "
+                f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_hr} m)"
+            )
+        min_zone_hr_shore = math.inf
+        for fx in (-0.5, -0.25, 0.0, 0.25, 0.5):
+            for fz in (-0.5, -0.25, 0.0, 0.25, 0.5):
+                min_zone_hr_shore = min(
+                    min_zone_hr_shore,
+                    hires_terrain.land_clearance_nm(
+                        latitude + height * fz / 60,
+                        longitude + width * fx / longitude_scale,
+                        MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM + 0.5,
+                    ),
+                )
+        if min_zone_hr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
+            report.error(
+                f"{mission_path.name}: deployment zone passes within {min_zone_hr_shore:.1f} NM of high-res land; "
+                f"minimum is {MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:g} NM"
+            )
 
 
 def check_coastal_defense(
@@ -2025,6 +2417,12 @@ def check_mission(
     player_anchor = sections.get("Taskforce1Vessel1", {})
     if player_anchor.get("RadarsActive", "").casefold() != "false":
         report.error(f"{mission_path.name}: player task-force anchor must start with RadarsActive=False")
+    for section_name, values in sections.items():
+        if re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", section_name):
+            if values.get("RadarsActive", "").casefold() != "false":
+                report.error(
+                    f"{mission_path.name} [{section_name}]: hostile surface/submarine unit must start with RadarsActive=False"
+                )
 
     text = mission_path.read_text(encoding="utf-8-sig")
     if STALE_ACTIVE_CONTENT.search(text):
@@ -2122,6 +2520,39 @@ def check_briefing_date(
     campaign_description = campaign_values.get("Description_en", "")
     if not contains_mission_date(campaign_description, expected):
         report.error(f"{mission_path.name}: campaign description date does not match mission date {expected}")
+    mission_intro = campaign_values.get("MissionIntro_en", "").casefold()
+    has_required_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in sections)
+    if has_required_sub and ("submarine kills are optional" in mission_intro or "han submarine" not in mission_intro):
+        report.error(
+            f"{mission_path.name}: campaign.ini MissionIntro_en must reflect the required Han submarine kill"
+        )
+
+
+def check_player_roster(
+    roster: dict[str, dict[str, str]],
+    inventory: dict[tuple[str, str], list[dict[str, str]]],
+    report: Report,
+) -> None:
+    for section_name in ("AllowedVessels", "AllowedSubmarines", "AllowedHelicopters", "AllowedAircraft"):
+        for unit_id, raw_value in roster.get(section_name, {}).items():
+            refs_part = raw_value.split("|", 1)[0]
+            references = [item.strip() for item in refs_part.split(",") if item.strip()]
+            if not references:
+                report.error(f"player_task_force_roster.ini [{section_name}] {unit_id}: no variants/squadrons listed")
+                continue
+            for reference in references:
+                matches = inventory.get((unit_id, reference), [])
+                if not matches:
+                    report.error(
+                        f"player_task_force_roster.ini [{section_name}] {unit_id} / {reference}: missing from Unit-Inventory.csv"
+                    )
+                    continue
+                if unit_id in PLAYER_ROSTER_LEGACY_AIRCRAFT_EXEMPTIONS:
+                    continue
+                if all(row.get("date_screen") == "2005 outside stated range" for row in matches):
+                    report.error(
+                        f"player_task_force_roster.ini [{section_name}] {unit_id} / {reference}: out of 2005 service-date range"
+                    )
 
 
 def check_roster(
@@ -2217,6 +2648,9 @@ def main() -> int:
     terrain = load_lowres_terrain(
         root.parent / "original" / "terrain" / "data" / "lowres.raw", report
     )
+    hires_terrain = HighResTerrain(
+        root.parent / "original" / "terrain" / "data", report
+    )
     mission_section = campaign.get("Missions", {})
     mission_count = as_int(mission_section.get("NumberOfMissions"), -1)
     mission_entries = sorted(
@@ -2264,7 +2698,7 @@ def main() -> int:
                 f"{mission_path.name}: expected Difficulty={expected_difficulty}, "
                 f"found {mission_difficulty}"
             )
-        check_surface_terrain(mission_path, sections, terrain, report)
+        check_surface_terrain(mission_path, sections, terrain, report, hires_terrain=hires_terrain)
         check_air_operations(mission_path, sections, terrain, report)
         check_late_defensive_ecm(number, mission_path, sections, root, report)
         check_coastal_defense(number, mission_path, sections, inventory, report)
@@ -2320,6 +2754,13 @@ def main() -> int:
         if STALE_ACTIVE_CONTENT.search(roster_text):
             report.error("enemy_theater_roster.ini contains an excluded or stale asset reference")
         check_roster(roster, mission_files, parsed_missions, report)
+
+    player_roster_path = campaign_dir / "player_task_force_roster.ini"
+    if not player_roster_path.is_file():
+        report.error("player_task_force_roster.ini is missing")
+    else:
+        player_roster = parse_ini(player_roster_path, report)
+        check_player_roster(player_roster, inventory, report)
 
     if "complete" in (root / "_info.ini").read_text(encoding="utf-8-sig").casefold():
         report.warn("_info.ini contains the word 'complete'; verify it does not overstate acceptance")
