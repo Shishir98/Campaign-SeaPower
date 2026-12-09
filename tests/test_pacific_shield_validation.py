@@ -559,6 +559,56 @@ class CampaignValidationTests(unittest.TestCase):
         self.assertTrue(any("at least 1000 NM" in error for error in report.errors))
         self.assertTrue(any("must allow submarines only" in error for error in report.errors))
 
+    def test_coastal_defenses_are_active_radar_and_mutually_covered(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        for path in sorted(MISSIONS.glob("*.ini")):
+            mission_number = int(path.name[:2])
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_coastal_defense(mission_number, path, sections, inventory, report)
+                self.assertFalse(report.errors, report.errors)
+
+                for name, values in sections.items():
+                    if re.fullmatch(r"Taskforce2LandUnit\d+", name):
+                        self.assertIn(values.get("Type"), campaign.RADAR_EQUIPPED_COASTAL_ASSETS)
+                        self.assertEqual(values.get("RadarsActive"), "True")
+                        self.assertFalse(values.get("Waypoints", "").strip())
+
+                if mission_number in (3, 4, 6, 7, 9, 10):
+                    modified = deepcopy(sections)
+                    rubezh_name = next(
+                        name for name, unit in modified.items()
+                        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                        and unit.get("Type") == "wp_asc_rubezh"
+                    )
+                    modified[rubezh_name]["RadarsActive"] = "False"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("RadarsActive=True" in error for error in report.errors))
+
+                if mission_number in campaign.COASTAL_DEFENSE_EXPECTATIONS and any(
+                    unit.get("Type") == "wp_sa-8_launcher"
+                    for name, unit in sections.items()
+                    if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                ):
+                    modified = deepcopy(sections)
+                    sa8_name = next(
+                        name for name, unit in modified.items()
+                        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                        and unit.get("Type") == "wp_sa-8_launcher"
+                    )
+                    modified[sa8_name]["RadarsActive"] = "False"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("RadarsActive=True" in error for error in report.errors))
+
+                    modified = deepcopy(sections)
+                    modified[sa8_name]["GeoPosition"] = "0,0,grounded"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("SA-8 SHORAD proxy" in error for error in report.errors))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -105,7 +105,7 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 - **Operating area:** Taiwan Strait approaches near Fujian, 24.5N 119.4E.
 - **Blue objective:** Reach the marked destination with a surviving surface ship and destroy the raider formation.
 - **Red:** Six hostile PLAN surface ships, reconnaissance and finite J-7 waves.
-- **Land role:** One Cross Slot radar and one Type 65 AAA unit represent light surveillance and local point defence. Their dates, sites and runtime effect remain [UNKNOWN].
+- **Land role:** One Cross Slot radar and one Soviet SA-8 unit used as a short-range Chinese SHORAD gameplay proxy represent light surveillance and local point defence. Their dates, sites and runtime effect remain [UNKNOWN].
 - **Support:** One designated merchant and neutral traffic; no Japanese airbase or Australian combat escort is deployed.
 - **Zones:** One convoy route, one arrival line and three search sectors; patrol/search zones are graphics unless triggers are proven [GAMEPLAY].
 - **Outcome:** A player surface ship arrives and all six hostile surface ships are destroyed; the merchant is optional.
@@ -116,7 +116,7 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 - **Operating area:** Zhejiang coastal approaches, centered at 29.8N, 122.9E, with one auxiliary rendezvous and surrounding ASW sector.
 - **Blue objective:** Destroy all hostile surface ships and the Han submarine, and reach the rendezvous with a surviving surface ship.
 - **Red:** One required Han-class submarine and seven required hostile surface ships (five PLAN and two Soviet-aligned) and finite air waves.
-- **Land role:** One Cross Slot radar, one four-round HY-2 launcher and one Type 65 AAA unit; no land-unit kill is required. Radar cueing, missile acquisition/firing, AAA engagement and exact sites/readiness are [UNKNOWN].
+- **Land role:** One Cross Slot radar, one four-round Soviet 4K51 Rubezh coastal missile proxy (with Plank Shave search radar), and one Soviet SA-8 short-range SAM proxy; no land-unit kill is required. Radar cueing, missile acquisition/firing, SHORAD engagement and exact sites/readiness are [UNKNOWN].
 - **Blue options:** Carrier/air/ASW assets or a surface-only fleet; a purchased submarine is useful but cannot be mandatory [BLOCKER].
 - **Zones:** Deployment and ASW search sectors [UNKNOWN]; no automatic omniscient detection.
 - **Outcome:** A player surface ship reaches the marked area and all seven hostile surface ships and the Han submarine are destroyed; the auxiliary and enemy aircraft are optional.
@@ -128,7 +128,7 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 - **Blue objective:** Destroy all hostile surface ships and reach the corridor exit with a surviving surface ship.
 - **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned) and finite air waves.
 - **Support:** Australian-chartered transport is a neutral mission entity; Tsuiki is configured for player airbase preparation.
-- **Land role:** One Cross Slot radar, one four-round HY-2 launcher, a Soviet SA-2/HQ-2 gameplay proxy and one Type 65 AAA unit form a limited layered presence. China override, engagement and terrain are [UNKNOWN].
+- **Land role:** One Cross Slot radar, one four-round Soviet 4K51 Rubezh coastal missile proxy, a Soviet SA-2/HQ-2 gameplay proxy and one Soviet SA-8 short-range SAM proxy form a limited layered presence. China override, engagement and terrain are [UNKNOWN].
 - **Zones:** Route, forward patrol and air intercept area; no continuous air-defence wall.
 - **Outcome:** A player surface ship reaches the corridor exit and all seven hostile surface ships are destroyed.
 
@@ -145,8 +145,8 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 - **Operating area:** Qiongzhou approaches near Haikou, centered at 20.075N, 110.875E; the center was shifted toward the coast to make the limited land representation relevant.
 - **Blue objective:** Destroy all hostile surface ships and reach the corridor exit with a surviving surface ship.
-- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, and notional land assets: one Cross Slot radar, one four-round HY-2 launcher, a Soviet SA-2 gameplay proxy for HQ-2, and one Type 65 AAA unit.
-- **Land role:** The SA-2 proxy is not a native HQ-2 model; a China nation override is unverified. Radar cueing, missile launch, gun engagement, and exact 2005 site/readiness are [UNKNOWN]. No land-site kill is required.
+- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, and notional land assets: one Cross Slot radar, one four-round Soviet 4K51 Rubezh coastal missile proxy, a Soviet SA-2 gameplay proxy for HQ-2, and one Soviet SA-8 short-range SAM proxy.
+- **Land role:** The Rubezh, SA-2 and SA-8 proxies are Soviet-definition units with China nation overrides rather than native Chinese models. Radar cueing, missile launch, SHORAD engagement, and exact 2005 site/readiness are [UNKNOWN]. No land-site kill is required.
 - **Allied:** Optional player-purchased Adelaide-class frigate. No required specific purchase.
 - **Zones:** Convoy corridor and arrival area are authored graphics/trigger geometry; runtime behavior is [UNKNOWN].
 - **Outcome:** Player surface-ship arrival and destruction of all seven hostile surface ships; the merchant is optional.
@@ -155,8 +155,8 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 - **Operating area:** Eastern Yellow Sea approaches off Shandong, with tactical center 36.12N, 121.05E and a broader east-west briefing sector. The operation is distinct from Mission 4's Qingdao-centered screen; coastal sites remain notional mainland defenses.
 - **Blue objective:** Destroy all hostile surface ships and reach the marked safe station with a surviving surface ship.
-- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, one Cross Slot radar, two four-round HY-2 launchers, one Soviet SA-2/HQ-2 gameplay proxy, and one Type 65 AAA unit at notional coastal coordinates.
-- **Land role:** This is a higher-presence tier than Mission 6. The SA-2 model is not a native HQ-2; the China override, detection, cueing, acquisition, launch, gun engagement, exact historical sites, and terrain placement are [UNKNOWN]. Land-unit kills are not objectives.
+- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, one Cross Slot radar, two four-round Soviet 4K51 Rubezh coastal missile proxies, one Soviet SA-2/HQ-2 gameplay proxy, and one Soviet SA-8 short-range SAM proxy at notional coastal coordinates.
+- **Land role:** This is a higher-presence tier than Mission 6. The Rubezh, SA-2 and SA-8 models are Soviet-definition gameplay proxies; the China override, detection, cueing, acquisition, launch, SHORAD engagement, exact historical sites, and terrain placement are [UNKNOWN]. Land-unit kills are not objectives.
 - **Zones:** Two search sectors and a patrol route [ASSESSMENT].
 - **Outcome:** A player surface ship reaches the marked safe station and all seven hostile surface ships are destroyed; the support vessel is optional.
 
@@ -173,9 +173,9 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 - **Operating area:** A north-south transit area east of Taiwan toward the Ryukyu approaches, with its briefing-map operating-area center at 26.4N, 121.718E. Mainland land units remain near the western edge as background context; no coastal radar or weapon coverage across Taiwan is implied.
 - **Blue objective:** Destroy all hostile surface ships and the Han submarine, and reach the corridor with a surviving surface ship.
-- **Red:** Five PLAN and three Soviet-aligned hostile surface ships, one Han submarine (all are required kills), finite air waves, two Cross Slot radars, two four-round HY-2 launchers, a Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
+- **Red:** Five PLAN and three Soviet-aligned hostile surface ships, one Han submarine (all are required kills), finite air waves, two Cross Slot radars, two four-round Soviet 4K51 Rubezh coastal missile proxies, a Soviet SA-2/HQ-2 proxy and one Soviet SA-8 short-range SAM proxy.
 - **Neutral:** Taiwan and civilian traffic remain noncombatant; no invasion is implied.
-- **Land role:** This is the first strong post-Mission-7 coastal tier. Radar cueing, HY-2 acquisition/firing, SA-2 proxy override/engagement, AAA behavior and exact sites/readiness are [UNKNOWN]; land units are not required kills.
+- **Land role:** This is the first strong post-Mission-7 coastal tier. Radar cueing, Rubezh acquisition/firing, SA-2/SA-8 proxy override/engagement and exact sites/readiness are [UNKNOWN]; land units are not required kills.
 - **Zones:** Search corridor and exclusion policy/graphic [UNKNOWN].
 - **Outcome:** A player surface ship reaches the destination and all eight hostile surface ships and the Han submarine are destroyed; the merchant and enemy aircraft are optional.
 
@@ -183,7 +183,7 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 - **Operating area:** Zhejiang approaches in a wide East China Sea operating area, centered at 29.7N, 122.55E. Separate northern and southern approach arcs broaden the finale while keeping the strongest notional coastal network near the mainland; actual sea/terrain placement remains [UNKNOWN].
 - **Blue objective:** Destroy all hostile surface ships and the Han submarine while preserving at least one coalition vessel.
-- **Red:** Nine PLAN and three Soviet-aligned hostile surface ships, plus one Han submarine, finite air waves, and seven notional coastal units: two Cross Slot radars, three four-round HY-2 launchers, one Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
+- **Red:** Nine PLAN and three Soviet-aligned hostile surface ships, plus one Han submarine, finite air waves, and seven notional coastal units: two Cross Slot radars, three four-round Soviet 4K51 Rubezh coastal missile proxies, one Soviet SA-2/HQ-2 proxy and one Soviet SA-8 short-range SAM proxy.
 - **Land role:** Strongest authored coastal tier. Radar, missile, SAM, faction-override, terrain and engagement behavior are [UNKNOWN]; the land units are not required kills and their coordinates are not historical battery claims.
 - **Blue options:** Purchasable carrier, surface ships, submarines and aircraft; no required flagship or composition.
 - **Zones:** One operational area, separate approach arcs and optional support orbits [ASSESSMENT]; no continuous coverage wall.
@@ -198,7 +198,7 @@ The estimated enemy surface-activity area broadly covers authored non-escort shi
 2. `Briefing-map graphic` for route, contact, destination or estimate labels.
 3. `Estimated operational area` for radar, SAM and coastal missile ranges.
 
-No map ring implies automatic detection, firing or entry restriction. Briefing outlines labelled `Estimated` are visual planning aids, not engine-enforced boundaries; HY-2's 50 nm file launch maximum is distinct from its 15 nm seeker-active range. No verified short-range Chinese SAM is staged, and Type 65 is AAA rather than an SAM. Shanghai, neutral Taipei and Kadena are facility point references only, with no defense radius inferred.
+No map ring implies automatic detection, firing or entry restriction. Briefing outlines labelled `Estimated` are visual planning aids, not engine-enforced boundaries; `wp_asc_rubezh` carries `wp_ss-n-2c` with a 50 nm file launch maximum and 10 nm passive-IR seeker range, while `wp_sa-8_launcher` is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum) for 2005 Chinese local point defence. Shanghai, neutral Taipei and Kadena are facility point references only, with no defense radius inferred.
 
 ## Current authored forces by mission
 
@@ -228,22 +228,22 @@ Coordinates below are the authored land-unit positions (latitude, longitude). Th
 | Mission | Authored coastal units and positions |
 |---|---|
 | 1 | Cross Slot radar at `19.425, 110.725` |
-| 2 | Cross Slot radar at `24.575, 118.625`; Type 65 AAA at `24.725, 118.725` |
-| 3 | Cross Slot radar at `30.025, 122.325`; HY-2 launcher at `30.025, 122.275`; Type 65 AAA at `29.975, 122.275` |
-| 4 | Cross Slot radar at `36.067, 120.383`; HY-2 launcher at `36.075, 120.425`; SA-2/HQ-2 gameplay proxy at `36.125, 120.525`; Type 65 AAA at `36.125, 120.425` |
+| 2 | Cross Slot radar at `24.575, 118.625`; SA-8 SHORAD proxy at `24.585, 118.615` |
+| 3 | Cross Slot radar at `30.025, 122.325`; Rubezh ASHM proxy at `30.025, 122.275`; SA-8 SHORAD proxy at `29.975, 122.275` |
+| 4 | Cross Slot radar at `36.067, 120.383`; Rubezh ASHM proxy at `36.075, 120.425`; SA-2/HQ-2 gameplay proxy at `36.125, 120.525`; SA-8 SHORAD proxy at `36.125, 120.425` |
 | 5 | Cross Slot radar at `30.025, 122.175` |
-| 6 | Cross Slot radar at `20.025, 110.225`; HY-2 launcher at `19.975, 110.275`; SA-2/HQ-2 gameplay proxy at `19.975, 110.425`; Type 65 AAA at `20.050, 110.210` |
-| 7 | Cross Slot radar at `36.067, 120.383`; HY-2 launchers at `36.075, 120.425` and `36.125, 120.475`; SA-2/HQ-2 gameplay proxy at `36.125, 120.525`; Type 65 AAA at `36.125, 120.425` |
+| 6 | Cross Slot radar at `20.025, 110.225`; Rubezh ASHM proxy at `19.975, 110.275`; SA-2/HQ-2 gameplay proxy at `19.975, 110.425`; SA-8 SHORAD proxy at `20.010, 110.240` |
+| 7 | Cross Slot radar at `36.067, 120.383`; Rubezh ASHM proxies at `36.075, 120.425` and `36.125, 120.475`; SA-2/HQ-2 gameplay proxy at `36.125, 120.525`; SA-8 SHORAD proxy at `36.125, 120.425` |
 | 8 | No hostile mainland coastal units; the friendly Kadena airfield is a separate protected objective. |
-| 9 | Cross Slot radars at `26.050, 119.420` and `26.120, 119.480`; HY-2 launchers at `26.080, 119.450` and `26.125, 119.525`; SA-2/HQ-2 gameplay proxy at `26.000, 119.550`; Type 65 AAA at `26.040, 119.470` |
-| 10 | Cross Slot radars at `30.025, 122.175` and `30.025, 122.275`; HY-2 launchers at `30.055, 122.235`, `30.040, 122.280` and `30.025, 122.325`; SA-2/HQ-2 gameplay proxy at `29.975, 122.275`; Type 65 AAA at `30.050, 122.210` |
+| 9 | Cross Slot radars at `26.050, 119.420` and `26.120, 119.480`; Rubezh ASHM proxies at `26.080, 119.450` and `26.125, 119.525`; SA-2/HQ-2 gameplay proxy at `26.000, 119.550`; SA-8 SHORAD proxy at `26.065, 119.485` |
+| 10 | Cross Slot radars at `30.025, 122.175` and `30.025, 122.275`; Rubezh ASHM proxies at `30.055, 122.235`, `30.040, 122.280` and `30.025, 122.325`; SA-2/HQ-2 gameplay proxy at `29.975, 122.275`; SA-8 SHORAD proxy at `30.030, 122.260` |
 
 ### Asset capabilities and limits
 
 - **Cross Slot (`wp_cross_slot`, Variant1):** Chinese-variant, surface-search radar. The installed sensor definition gives an 80 km maximum range (about 43.2 nm), data link, one target channel and one weapon channel. This is a file value, not verified detection, identification, tracking, data-sharing or missile-cueing behavior. No exact 2005 service date or real site is claimed.
-- **HY-2 (`pla_hy-2_launcher`, Variant1):** Chinese launcher with four `plan_hy-2` rounds. The ammunition file gives FOC 1985, a 50 nm maximum launch range and a 15 nm active-seeker range. The launcher definition has visual sensing; radar cueing, acquisition, firing and practical range are unverified.
+- **4K51 Rubezh ASHM proxy (`wp_asc_rubezh`, Variant1):** Soviet coastal anti-ship launcher with `Nation=China` override, chosen instead of the optical-only `pla_hy-2_launcher` so the launcher radiates an active `Plank_Shave` search radar (140 km / 75.6 nm, X-band, data link) and can be detected on player ESM. Carries four `wp_ss-n-2c` rounds (50 nm maximum launch range, 10 nm passive-IR seeker). Runtime ESM detection, targeting and firing remain unverified.
 - **SA-2/HQ-2 proxy (`wp_sam_site_sa-2`, Variant1):** Soviet SA-2 model with a China nation override, used only as a limited gameplay stand-in for a legacy HQ-2 layer. It is not a native Chinese HQ-2 asset. Faction override, detection, acquisition, firing and terrain behavior are unverified.
-- **Type 65 (`pla_aaa_type65`, Variant1):** Chinese-variant local point-defence gun with two 37 mm guns; the ammunition file gives a 3.5 km maximum range. It is AAA, not a short-range SAM. Its 2005 availability, local siting and runtime engagement are unverified.
+- **SA-8 SHORAD proxy (`wp_sa-8_launcher`, Variant1):** Soviet mobile short-range SAM with `Nation=China` override, chosen instead of the optical-only `pla_aaa_type65` as a radar-equipped gameplay proxy for 2005 Chinese FM-80/FM-90/HQ-7 coastal point defence. Mounts `Pop_Group_Search` (44.4 km, X-band, `HasDataLink=False`), `Pop_Group` FCR and 18× `wp_sa-8` rounds (5.4 nm maximum launch range, 33–13,123 ft); stationed within 5.4 nm of its mission's coastal radars and Rubezh launchers. Faction override, ESM detection, and point-defence interception remain unverified.
 
 There is no selected, verified 2005 Chinese short-range SAM in the current inventory. The YJ-62 shore launcher is excluded because its ammunition file gives IOC 2010/FOC 2015; HY-3 is excluded because the inspected game text says it was not adopted. The S-300/SAM proxy considered during screening is not presented as a verified Chinese system. No continuous coastal coverage, facility-defense radius, automatic cueing or land-unit kill objective is implied. Map outlines use installed-file maxima as visual estimates only.
 

@@ -27,7 +27,8 @@ MISSION_RE = re.compile(r"^Mission(\d+)$")
 STALE_ACTIVE_CONTENT = re.compile(
     r"plan_956em_2005|plan_type_052c|"
     r"kpn_ms_armed_poltava|SquadronReference=Squadron3|"
-    r"pla_yj-62_tel|pla_hy-3_launcher",
+    r"pla_yj-62_tel|pla_hy-3_launcher|"
+    r"pla_hy-2_launcher|pla_aaa_type65",
     re.IGNORECASE,
 )
 COASTAL_DEFENSE_EXPECTATIONS: dict[
@@ -38,54 +39,66 @@ COASTAL_DEFENSE_EXPECTATIONS: dict[
     ),
     2: (
         ("wp_cross_slot", "Variant1", "China", 24.575, 118.625, 80 * 0.5399568),
-        ("pla_aaa_type65", "Variant1", "China", 24.725, 118.725, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 24.585, 118.615, None),
     ),
     3: (
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.325, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 30.025, 122.275, 50.0),
-        ("pla_aaa_type65", "Variant1", "China", 29.975, 122.275, None),
+        ("wp_asc_rubezh", "Variant1", "China", 30.025, 122.275, 50.0),
+        ("wp_sa-8_launcher", "Variant1", "China", 29.975, 122.275, None),
     ),
     4: (
         ("wp_cross_slot", "Variant1", "China", 36.067, 120.383, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 36.075, 120.425, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 36.075, 120.425, 50.0),
         ("wp_sam_site_sa-2", "Variant1", "China", 36.125, 120.525, 27.0),
-        ("pla_aaa_type65", "Variant1", "China", 36.125, 120.425, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 36.125, 120.425, None),
     ),
     5: (
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.175, 80 * 0.5399568),
     ),
     6: (
         ("wp_cross_slot", "Variant1", "China", 20.025, 110.225, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 19.975, 110.275, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 19.975, 110.275, 50.0),
         ("wp_sam_site_sa-2", "Variant1", "China", 19.975, 110.425, 27.0),
-        ("pla_aaa_type65", "Variant1", "China", 20.050, 110.210, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 20.010, 110.240, None),
     ),
     7: (
         ("wp_cross_slot", "Variant1", "China", 36.067, 120.383, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 36.075, 120.425, 50.0),
-        ("pla_hy-2_launcher", "Variant1", "China", 36.125, 120.475, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 36.075, 120.425, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 36.125, 120.475, 50.0),
         ("wp_sam_site_sa-2", "Variant1", "China", 36.125, 120.525, 27.0),
-        ("pla_aaa_type65", "Variant1", "China", 36.125, 120.425, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 36.125, 120.425, None),
     ),
     9: (
         ("wp_cross_slot", "Variant1", "China", 26.050, 119.420, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 26.080, 119.450, 50.0),
-        ("pla_hy-2_launcher", "Variant1", "China", 26.125, 119.525, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 26.080, 119.450, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 26.125, 119.525, 50.0),
         ("wp_sam_site_sa-2", "Variant1", "China", 26.000, 119.550, 27.0),
-        ("pla_aaa_type65", "Variant1", "China", 26.040, 119.470, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 26.065, 119.485, None),
         ("wp_cross_slot", "Variant1", "China", 26.120, 119.480, 80 * 0.5399568),
     ),
     10: (
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.175, 80 * 0.5399568),
-        ("pla_hy-2_launcher", "Variant1", "China", 30.055, 122.235, 50.0),
-        ("pla_hy-2_launcher", "Variant1", "China", 30.040, 122.280, 50.0),
-        ("pla_hy-2_launcher", "Variant1", "China", 30.025, 122.325, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 30.055, 122.235, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 30.040, 122.280, 50.0),
+        ("wp_asc_rubezh", "Variant1", "China", 30.025, 122.325, 50.0),
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.275, 80 * 0.5399568),
         ("wp_sam_site_sa-2", "Variant1", "China", 29.975, 122.275, 27.0),
-        ("pla_aaa_type65", "Variant1", "China", 30.050, 122.210, None),
+        ("wp_sa-8_launcher", "Variant1", "China", 30.030, 122.260, None),
     ),
 }
 POST_2005_COASTAL_ASSETS = {"pla_yj-62_tel"}
+RADAR_EQUIPPED_COASTAL_ASSETS = {
+    "wp_cross_slot",
+    "wp_asc_rubezh",
+    "wp_sam_site_sa-2",
+    "wp_sa-8_launcher",
+}
+SOVIET_VARIANT_COASTAL_PROXIES = {
+    "wp_sam_site_sa-2",
+    "wp_asc_rubezh",
+    "wp_sa-8_launcher",
+}
+SA8_MAX_LAUNCH_RANGE_NM = 5.4
 MISSION_DIFFICULTY_EXPECTATIONS = {
     1: 3,
     2: 3,
@@ -1906,6 +1919,8 @@ def check_coastal_defense(
     env = sections.get("Environment", {})
     center_lat = as_float(env.get("MapCenterLatitude"))
     center_lon = as_float(env.get("MapCenterLongitude"))
+    shorad_sites: list[tuple[float, float]] = []
+    protected_sites: list[tuple[str, float, float]] = []
     for index, expected in enumerate(expected_units, start=1):
         unit_id, reference, nation, expected_lat, expected_lon, max_range_nm = expected
         section_name = f"Taskforce2LandUnit{index}"
@@ -1921,8 +1936,17 @@ def check_coastal_defense(
             )
         if values.get("Nation") != nation:
             report.error(f"{location}: expected Nation={nation}")
-        if values.get("Type") == "wp_cross_slot" and values.get("RadarsActive", "").casefold() != "true":
-            report.error(f"{location}: Cross Slot must have RadarsActive=True")
+        if values.get("Type", "") not in RADAR_EQUIPPED_COASTAL_ASSETS:
+            report.error(
+                f"{location}: coastal unit {values.get('Type', '')!r} lacks an active search radar"
+            )
+        if values.get("RadarsActive", "").casefold() != "true":
+            report.error(f"{location}: coastal radar unit must have RadarsActive=True")
+        if values.get("Waypoints", "").strip():
+            report.error(f"{location}: stationary coastal land unit must not define Waypoints")
+        telegraph = as_float(values.get("Telegraph"))
+        if telegraph is not None and telegraph > 0:
+            report.error(f"{location}: stationary coastal land unit must not have positive Telegraph")
 
         position = values.get("GeoPosition", "").split(",")
         if len(position) < 3:
@@ -1939,6 +1963,10 @@ def check_coastal_defense(
                 f"{location}: expected notional site at {expected_lat},{expected_lon}, "
                 f"found {latitude},{longitude}"
             )
+        if values.get("Type") == "wp_sa-8_launcher":
+            shorad_sites.append((latitude, longitude))
+        elif values.get("Type") in {"wp_cross_slot", "wp_asc_rubezh"}:
+            protected_sites.append((section_name, latitude, longitude))
         if max_range_nm is not None and center_lat is not None and center_lon is not None:
             distance = distance_nm(center_lat, center_lon, latitude, longitude)
             if distance > max_range_nm:
@@ -1953,13 +1981,27 @@ def check_coastal_defense(
             report.error(f"{location}: selected coastal asset is not available from the base-game provider")
             continue
         variant_nations = {row.get("nation", "") for row in original}
-        if unit_id == "wp_sam_site_sa-2":
+        if unit_id in SOVIET_VARIANT_COASTAL_PROXIES:
             if "Soviet" not in variant_nations:
-                report.error(f"{location}: HQ-2 proxy must retain its explicitly Soviet SA-2 variant")
+                report.error(
+                    f"{location}: {unit_id} proxy must retain its explicitly Soviet base-game variant"
+                )
         elif nation not in variant_nations:
             report.error(
                 f"{location}: base-game {reference} is not indexed with Nation={nation}"
             )
+
+    if shorad_sites:
+        for site_name, site_lat, site_lon in protected_sites:
+            nearest = min(
+                distance_nm(site_lat, site_lon, shorad_lat, shorad_lon)
+                for shorad_lat, shorad_lon in shorad_sites
+            )
+            if nearest > SA8_MAX_LAUNCH_RANGE_NM:
+                report.error(
+                    f"{mission_path.name} [{site_name}]: nearest SA-8 SHORAD proxy is "
+                    f"{nearest:.2f} NM away, beyond its {SA8_MAX_LAUNCH_RANGE_NM:.1f} NM envelope"
+                )
 
 
 def check_mission(
