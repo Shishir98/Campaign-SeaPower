@@ -4,36 +4,34 @@ Evidence labels: `[DOCUMENTED]` historical or repository fact; `[ASSESSMENT]` re
 
 ## Balance and terrain update
 
-Hostile surface forces use three approximate deployment bands measured from the nearest edge of the recommended U.S. deployment rectangle: forward 45-70 nm, main 80-110 nm and outer 120-175 nm. Mission 1 introduces forward and outer elements; the main group appears from Mission 2. Existing non-escort ships are clustered by group, and late missions place larger formations across all three bands. The separate Type 052B in each mission remains in its distant KJ-100A escort orbit, roughly 290-298 nm from the rectangle; it is not part of the surface-group bands. Its position and patrol, the KJ-100A patrol, and all aircraft operations are unchanged.
+The Type 052B remains in the fixed enemy order of battle, but its job and position vary by mission. It is in the rear picket in Mission 1, the FirstContact group only in Missions 5 and 7, and a SecondEchelon group in the other missions. Every hostile surface ship belongs to one 2-4 ship tactical group described in `campaigns/pacific-shield/surface_tactical_groups.ini`; the mission INIs remain authoritative for vessel positions, routes and hulls. The validator checks exact group membership/cohesion and distance from the player fleet anchor: FirstContact at least 85 nm, SecondEchelon at least 110 nm, and Rear at least 150 nm. Per-mission upper bounds account for map scale. Each group has its own approach label and must travel at least 10 nm; one static picket is allowed. The Slava is assigned to Rear and remains rearmost within its group. This creates distinct opening contacts without changing ship counts, types, variants or mission IDs.
 
-The deployment ellipse is an estimated starting-position area, not a detection or weapon-engagement boundary. Surface ships retain their configured weapon ranges: Type 053H3 and Type 054 YJ-83 up to 85 nm, Sovremenny SS-N-22 up to 50 nm, Jianghu II HY-1/SY-1A up to 23.6 nm, and Slava SS-N-12 up to 300 nm. The Slava remains in the outer group; the Udaloy remains an ASW escort. These file maxima do not guarantee detection, identification, cueing or engagement.
+| Mission | First contact | Other echelons |
+|---|---|
+| 1 | Two 053H3 frigates, coastal transit | 053H3 + 052B rear picket |
+| 2 | Two Jianghu II + 053H3, Fujian approach | Three-ship 052B northern flank |
+| 3 | Udaloy + two Jianghu II, ASW screen | 052B/054 shore axis; Sovremenny transit axis |
+| 4 | Udaloy/Sovremenny/Jianghu II crossing column | 052B shore-side cutoff |
+| 5 | Two 053H3 lead, 052B trails | Soviet transit reserve |
+| 6 | Jianghu II + 053H3 coastal lure | 052B anvil; Soviet transit reserve |
+| 7 | 052B bow crossing with two 053H3 | Soviet trailing axis; Jianghu rear transit |
+| 8 | Sovremenny + Jianghu II, western approach | 052B southern axis; Slava rear group |
+| 9 | Udaloy + 053H3, northern transit arm | 052B southern pincer; Slava rearguard |
+| 10 | Sovremenny/054/053H3 northern arc | 052B center axis; Slava rear group; separate southern transit group |
 
-| Mission | Non-escort surface-ship clearance from deployment rectangle edge (nearest / median / farthest, nm) | Forward group | Main group | Outer group |
-|---|---:|---|---|---|
-| 1 | 57.9 / 58.2 / 140.0 | 2 Type 053H3 | — | 1 Type 053H3 |
-| 2 | 61.0 / 98.0 / 132.1 | Type 053H3 | Type 053H3, Jianghu II | Type 053H3, Jianghu II |
-| 3 | 47.2 / 92.2 / 158.2 | Type 053H3, Sovremenny | Type 053H3, Type 054, Udaloy | Type 053H3, 2 Jianghu II |
-| 4 | 47.4 / 100.0 / 146.1 | Type 053H3, Sovremenny | Type 054, Udaloy | 2 Jianghu II |
-| 5 | 47.3 / 91.9 / 138.0 | Type 053H3, Sovremenny | Type 053H3, Udaloy | Type 053H3 |
-| 6 | 47.2 / 105.0 / 162.1 | Type 053H3, Sovremenny | Type 054, Udaloy | Type 053H3, Jianghu II |
-| 7 | 47.4 / 97.0 / 152.0 | Type 053H3, Sovremenny | Jianghu II, Udaloy | Type 053H3, Jianghu II |
-| 8 | 47.5 / 102.2 / 170.3 | Type 054, Sovremenny | Type 053H3, Type 054 | Jianghu II, Udaloy, Slava |
-| 9 | 47.5 / 94.0 / 158.1 | Type 053H3, Sovremenny | Type 053H3, Type 054 | Type 053H3, Udaloy, Slava |
-| 10 | 47.0 / 106.0 / 174.4 | 2 Type 053H3, Sovremenny | 2 Type 053H3, 2 Type 054 | 2 Type 053H3, Udaloy, Slava |
-
-Distances are calculated from the mission INI starting positions and the actual rectangle geometry. Missions 3-10 include two or three Soviet-aligned ships as before. No surface-band exception was required; Mission 1 intentionally omits the main band to introduce the arrangement gradually. Group starts are kept within a 15 nm radius of their group center where the low-resolution terrain raster permits.
+The campaign validator checks exact hostile-ship membership, group size/cohesion, echelon bands and route travel. These checks describe authored starting positions; moving formations, detection and weapons behavior remain unverified in game. Surface ships retain their configured weapon ranges: Type 053H3 and Type 054 YJ-83 up to 85 nm, Sovremenny SS-N-22 up to 50 nm, Jianghu II HY-1/SY-1A up to 23.6 nm, and Slava SS-N-12 up to 300 nm. The Slava is a long-range missile threat, while the Udaloy provides ASW capability. File maxima do not guarantee detection, identification, cueing or engagement.
 
 Hostile submarines in Missions 3, 9 and 10 remain 40-60 nm from the nearest surface-deployment rectangle edge. Hostile land units retain their 100 nm minimum clearance and the existing coastal-weapon range check. Surface deployment rectangles measure 32-40 nm per side, depending on local terrain. Every mission now has a separate submarine-only deployment rectangle measuring 1,000 nm per side and centered on the mission map; its broad bounds are intended to let players place purchased submarines ahead of the surface fleet. Deployment-zone restrictions remain disabled. The engine's handling of multiple typed deployment zones, actual placement bounds, and water-only placement remains unverified and needs an in-game playtest. The U.S. surface force approaches the action from offshore; the longer surface transit can require time compression.
 
 Missions 3-7 add two Soviet-aligned ships as required targets; Missions 8-10 add three, including a Slava-class cruiser. This is an alternate-history 2005 force using variants whose installed service-date ranges include 2005; it is not a claim that the Soviet Union existed in 2005 or that these ships were historically deployed together. No Kirov variant in the local inventory meets that date.
 
-Each mission includes one KJ-100A reconnaissance aircraft and finite timed airborne waves with varied group sizes and types. J-7C groups range from four to eight aircraft; H-6D bombers appear in Missions 3-4 and 6-10, with two in most of those missions and four in Mission 10; PLAAF J-10As appear in Missions 8-10, with two in Missions 8-9 and four in Mission 10. Mission 5 remains a smaller sensor-focused air threat without H-6Ds. J-7C loadouts mix `Strike` and `AirToAir`; H-6Ds use `AntiShip`; J-10A loadouts progress from `AirToAir` to `AirToAirIntercept` and `Strike` in Mission 10. Waves approach on multiple bearings and altitude profiles. The KJ-100A patrol remains over 270 nm from the recommended rectangle and within the configured 27 nm SAM range of a slowly moving Type 052B escort; the 270 nm threshold includes a 10 nm margin over the eligible RIM-156A's 260 nm file maximum. It does not account for player movement or aircraft. These are staged airborne reinforcements, not verified airbase launches or recurring sorties; detection, cueing and AI air-defense behavior remain unverified.
+Every mission includes one active, finite-fuel KJ-100A reconnaissance patrol operating on a rear loop 95-185 nm from the recommended deployment rectangle, hosted under an existing deeper enemy surface group or coastal HQ-2/SA-2 air-defense umbrella. Patrol altitudes (7,500-14,000 ft) are matched to standoff distance so the KJ-100A starts beyond the shipboard fire-control radar horizon from the player fleet anchor while keeping the forward battle space within airborne surveillance reach. Attack packages remain finite and timed. Combat aircraft are enabled in groups of at least two and arrive in staggered flights rather than as single-aircraft releases. Where H-6D bombers are present, their `AntiShip` wave arrives with fighter cover; other fighter flights arrive earlier or later as separate CAP or follow-on groups. Mission-specific timing preserves multiple approach bearings and altitude profiles instead of sending every group at once. The underlying counts remain unchanged: J-7C groups range from four to eight aircraft; H-6D bombers appear in Missions 3-4 and 6-10, with two in most of those missions and four in Mission 10; PLAAF J-10As appear in Missions 8-10, with two in Missions 8-9 and four in Mission 10. Mission 5 remains a smaller sensor-focused air threat without H-6Ds. J-7C loadouts mix `Strike` and `AirToAir`; H-6Ds use `AntiShip`; J-10A loadouts progress from `AirToAir` to `AirToAirIntercept` and `Strike` in Mission 10. Type 052B placement changes by mission and is not needed to host the KJ-100A. Detection, cueing and AI air-defense behavior remain unverified in game. These are staged airborne reinforcements, not verified airbase launches or recurring sorties.
 
-The six escort victories require a surviving player surface ship to reach the marked destination and all designated enemy ships to be destroyed, in either order. The neutral merchant or auxiliary is optional traffic; its loss no longer causes defeat. Mission 2 requests identification of the merchant at the start. The original missing-merchant and stalled-victory reports have not been reproduced in game, so their root causes and the revised trigger behavior remain unverified.
+Every mission requires destruction of every hostile surface ship. Missions 3, 9 and 10 also require destruction of the Han submarine. In escort missions, a surviving player surface ship must also reach its marked destination; arrival and kills can occur in either order. The neutral merchant or auxiliary is optional traffic; its loss no longer causes defeat. Mission 2 requests identification of the merchant at the start. Victory-trigger behavior remains unverified in game.
 
-Every mission now configures a friendly airfield for player airbase preparation: Clark in Missions 1 and 6, Tsuiki in Missions 4 and 7, and Kadena otherwise. Clark and Tsuiki are assumed coalition-access sites in this fictional scenario, not claims of U.S. ownership. Aircraft must be available to the player, and distance may limit their usefulness; preparation, launch and recovery are unverified. Missions 2-10 also offer pre-mission Air Tasking for one Recon aircraft and two CAP fighters using the existing player airwing. The Recon slot accepts the `Recon` loadout; the CAP slots accept the `AirToAir` loadout. Assigned Air Tasking aircraft start airborne when the mission launches; availability, compatibility and runtime behavior still require in-game verification.
+Every mission now configures a friendly airfield for player airbase preparation: Clark in Missions 1 and 6, Tsuiki in Missions 4 and 7, and Kadena otherwise. Clark and Tsuiki are assumed coalition-access sites in this fictional scenario, not claims of U.S. ownership. Aircraft must be available to the player, and distance may limit their usefulness; preparation, launch and recovery are unverified. Missions 2-10 also offer pre-mission Air Tasking for one Recon aircraft and two CAP fighters using the existing player airwing. The Recon slot accepts the `Recon` loadout; the CAP slots accept the `AirToAir` loadout. Their authored starts are within 5 nm of the player fleet anchor (CAP aircraft on either side, Recon alongside). The game has not been used to confirm it honors these mission-file positions when assigning aircraft.
 
-Estimated threat outlines are configured for both campaign and briefing maps, including a separate distant air-defense group. All vessel starts, patrol points, and route legs are screened at 0.25 NM intervals against the installed low-resolution terrain raster with a 30 m minimum water-depth margin; this does not represent the game's finer terrain or autonomous combat maneuvering. Raster checks do not replace in-game terrain, deployment, sonar, airbase, weapon or balance tests. The Sovremenny ships in Missions 9 and 10 have the installed `Start_ECM` defensive jammer; its activation and effectiveness are unverified, and it is not an offensive stand-off jammer. No historically unverified dedicated jammer aircraft has been added.
+Campaign maps show the operating area, surface deployment zone, essential objective markers, and one broad area of estimated enemy surface activity. Briefing maps add the submarine deployment zone and useful friendly airbase/facility references. Sensor and weapon range circles, AWACS patrol areas, and air approach arrows are not drawn on either map. All surface-vessel starts, waypoint legs, and patrol loops are screened at 0.25 NM intervals against the installed low-resolution terrain raster with at least 10 NM clearance from land-cell centers and a 50 m minimum water depth. The raster cannot capture the game's finer terrain or autonomous movement; these routes still need in-game review. Raster checks do not replace in-game deployment, sonar, airbase, weapon or balance checks. The Sovremenny ships in Missions 9 and 10 have the installed `Start_ECM` defensive jammer; its activation and effectiveness are unverified, and it is not an offensive stand-off jammer. No historically unverified dedicated jammer aircraft has been added.
 
 ## Campaign timeline
 
@@ -41,16 +39,18 @@ Estimated threat outlines are configured for both campaign and briefing maps, in
 |---|---|---|---|
 | 1 | 3 Oct 2005, 1400 mission time | Hainan coastal approaches, 19.1N 111.4E | Investigate PLAN interceptions with one notional coastal-surveillance radar. |
 | 2 | 8 Oct 2005, 1400 mission time | Taiwan Strait near Fujian, 24.5N 119.4E | Reach the destination and defeat four PLAN raiders; merchant traffic is optional. |
-| 3 | 12 Oct 2005, 1400 mission time | Zhejiang coastal approaches, 29.8N 122.9E | Reach the rendezvous and defeat designated attackers; the relief auxiliary is optional. |
-| 4 | 16 Oct 2005, 1200 mission time | Yellow Sea near Qingdao, 36.0N 121.0E | Reach the corridor exit and defeat designated ships; the transport is optional. |
-| 5 | 20 Oct 2005, 1000 mission time | Zhoushan approaches, East China Sea, 30.0N 122.55E | Break a two-ship patrol near a notional Chinese Cross Slot surface-surveillance radar; no SAM or coastal missile is deployed. |
-| 6 | 24 Oct 2005, 1400 mission time | Qiongzhou approaches near Haikou, 20.075N 110.875E | Reach the corridor exit and defeat the designated PLAN and Soviet ships; merchant traffic is optional. |
-| 7 | 28 Oct 2005, 0800 mission time | Yellow Sea approaches near Qingdao, 36.0N 120.8E | Reach the objective and defeat designated ships; the support vessel is optional and no North Korean forces are present. |
-| 8 | 1 Nov 2005, 1300 mission time | West of Kadena, 26.35N 127.2E | Protect the represented Kadena land-unit asset and destroy three PLAN ships. |
-| 9 | 5 Nov 2005, 0600 mission time | Northern Taiwan Strait near Fujian, 26.025N 119.975E | Reach the corridor and defeat designated ships; coalition merchant traffic is optional. |
-| 10 | 10 Nov 2005, 1400 mission time | Zhejiang coastal approaches, East China Sea, 29.7N 122.55E | Defeat six PLAN surface combatants near the campaign's strongest notional coastal-defence group; submarine and aircraft kills are optional. |
+| 3 | 12 Oct 2005, 1400 mission time | Zhejiang coastal approaches, 29.8N 122.9E | Reach the rendezvous and destroy all hostile surface ships and the Han submarine; the relief auxiliary is optional. |
+| 4 | 16 Oct 2005, 1200 mission time | Yellow Sea near Qingdao, 36.0N 121.0E | Reach the corridor exit and destroy all seven hostile surface ships; the transport is optional. |
+| 5 | 20 Oct 2005, 1000 mission time | Zhoushan approaches, East China Sea, 30.0N 122.55E | Defeat the three-ship opening column near a notional Chinese Cross Slot surface-surveillance radar; no SAM or coastal missile is deployed. |
+| 6 | 24 Oct 2005, 1400 mission time | Qiongzhou approaches near Haikou, 20.075N 110.875E | Reach the corridor exit and destroy all hostile surface ships; merchant traffic is optional. |
+| 7 | 28 Oct 2005, 0800 mission time | Eastern Yellow Sea approaches off Shandong; tactical center 36.12N 121.05E | Intercept the North Sea Fleet movement across a broader east-west area; the support vessel is optional and no North Korean forces are present. |
+| 8 | 1 Nov 2005, 1300 mission time | Kadena and southern Ryukyu approaches, 26.35N 127.2E | Defend Kadena while hostile groups approach across the island-chain operating area. |
+| 9 | 5 Nov 2005, 0600 mission time | Taiwan east-coast and Ryukyu approaches; operating-area center 26.4N 121.718E | Escort coalition shipping through a broad north-south transit area and destroy all hostile surface ships; the mainland land units are background context. |
+| 10 | 10 Nov 2005, 1400 mission time | Zhejiang approaches, wide East China Sea operating area, 29.7N 122.55E | Defeat all twelve hostile surface ships across multiple approach arcs near the strongest notional coastal-defence group; the Han submarine is also required; aircraft kills are optional. |
 
 No mission teleports units. Dates leave time for trackable transit and refit, but exact player task-group basing and readiness remain [UNKNOWN] until save/reload behavior is tested. Player assets survive through the campaign; retained losses and ammunition are game-persistent only after runtime confirmation.
+
+Missions 6-10 now use distinct late-campaign settings: the Qiongzhou corridor, an expanded eastern Yellow Sea intercept, Kadena and the southern Ryukyu approaches, an offshore Taiwan-to-Ryukyu transit, and a broad East China Sea finale. Their briefing-map operating and contact areas use different sizes and bearings to show the intended routes and approach axes. These graphics are planning aids, not engine-enforced boundaries.
 
 The authored mission difficulty ratings are 3/5 for Missions 1-2, 4/5 for Missions 3-8, and 5/5 for Missions 9-10; campaign rating is 4/5. These file-level ratings and increased late-campaign threat profiles are intended to raise pressure, but actual balance and star display remain [UNKNOWN] until play-tested.
 
@@ -83,7 +83,7 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 **Blue:** U.S. carrier, surface, submarine and aircraft assets plus optional Japan/Australia units already defined in the coalition roster.
 
-**Red:** PLAN surface groups use locally dated 053H3 variants 1-4, Type 054 variants 1-2, Jianghu II variants 1-2 and one fixed Type 052B air-defense escort in every mission; Han submarines appear in Missions 3, 9 and 10. An alternate-history Soviet-aligned force uses Udaloy and Sovremenny variants from Mission 3, with Slava cruisers from Mission 8. Finite J-7C, H-6D and late-campaign J-10A waves plus one KJ-100A reconnaissance aircraft per mission are authored, with group sizes varied by mission. Coastal presence scales from one to four units in Missions 1-4; Mission 5 is intentionally sensor-focused with one radar, then Missions 6, 7, 9 and 10 use 4, 5, 6 and 7 units. Mission 10 has two Cross Slot radars, three HY-2 launchers, one SA-2 proxy for HQ-2 and one Type 65 AAA unit. Mission 8 remains beyond plausible mainland coverage. Sites are scenario assumptions, not verified historical coordinates; no continuous air-defence or missile-coverage claim is made. No Type 052C or Project 956EM hull or North Korean force is authored.
+**Red:** PLAN surface groups use locally dated 053H3 variants 1-4, Type 054 variants 1-2, Jianghu II variants 1-2 and one Type 052B air-defense escort in every mission, assigned to different echelons and first-contact roles by mission; Han submarines appear in Missions 3, 9 and 10. An alternate-history Soviet-aligned force uses Udaloy and Sovremenny variants from Mission 3, with Slava cruisers from Mission 8. Finite J-7C, H-6D and late-campaign J-10A waves plus one KJ-100A in every mission are authored, with group sizes varied by mission. Coastal presence scales from one to four units in Missions 1-4; Mission 5 is intentionally sensor-focused with one radar, then Missions 6, 7, 9 and 10 use 4, 5, 6 and 7 units. Mission 10 has two Cross Slot radars, three HY-2 launchers, one SA-2 proxy for HQ-2 and one Type 65 AAA unit. Mission 8 remains beyond plausible mainland coverage. Sites are scenario assumptions, not verified historical coordinates; no continuous air-defence or missile-coverage claim is made. No Type 052C or Project 956EM hull or North Korean force is authored.
 
 **Neutral/third party:** Merchant, fishing and civilian air traffic. Taiwan remains neutral. Australian-named relief/support vessels are civilian/auxiliary mission entities, not RAN warships. No scripted Australian combat escort is deployed; an Adelaide-class ship remains an optional player roster purchase.
 
@@ -93,106 +93,106 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 
 - **Operating area:** Hainan coastal approaches; 19.1N, 111.4E.
 - **Blue objective:** Identify and destroy the small South Sea Fleet patrol; preserve at least one deployable player vessel.
-- **Red:** Two designated 053H3 frigates, an additional PLAN ship, reconnaissance and finite J-7 waves.
+- **Red:** Four hostile PLAN surface ships, reconnaissance and finite J-7 waves.
 - **Land role:** One notional China-variant Cross Slot radar. Its configured 80 km maximum does not establish detection or cueing; exact siting is not claimed.
 - **Difficulty/pacing:** A longer offshore approach and staged air waves; actual balance needs playtesting.
 - **Zones:** Engine-supported deployment zone [UNKNOWN]; operating and possible contact areas are map graphics [ASSESSMENT].
-- **Outcome:** Victory on both designated frigates destroyed. Defeat on no player vessels. Neutral loss penalty [UNKNOWN].
+- **Outcome:** Victory when all four hostile surface ships are destroyed. Defeat on no player vessels. Neutral loss penalty [UNKNOWN].
 - **Continuity:** A first victory supplies 250 points and 250 cap.
 
 ### 2 - Taiwan Strait Lifeline
 
 - **Operating area:** Taiwan Strait approaches near Fujian, 24.5N 119.4E.
 - **Blue objective:** Reach the marked destination with a surviving surface ship and destroy the raider formation.
-- **Red:** Four designated PLAN ships, an additional PLAN ship, reconnaissance and finite J-7 waves.
+- **Red:** Six hostile PLAN surface ships, reconnaissance and finite J-7 waves.
 - **Land role:** One Cross Slot radar and one Type 65 AAA unit represent light surveillance and local point defence. Their dates, sites and runtime effect remain [UNKNOWN].
 - **Support:** One designated merchant and neutral traffic; no Japanese airbase or Australian combat escort is deployed.
 - **Zones:** One convoy route, one arrival line and three search sectors; patrol/search zones are graphics unless triggers are proven [GAMEPLAY].
-- **Outcome:** A player surface ship arrives and all designated raiders are destroyed; the merchant is optional.
+- **Outcome:** A player surface ship arrives and all six hostile surface ships are destroyed; the merchant is optional.
 - **Continuity:** 400 points/cap; no Australian purchase is required.
 
 ### 3 - Quiet Water
 
 - **Operating area:** Zhejiang coastal approaches, centered at 29.8N, 122.9E, with one auxiliary rendezvous and surrounding ASW sector.
-- **Blue objective:** Reach the rendezvous with a surviving surface ship and destroy the designated attackers.
-- **Red:** One Han-class submarine, five designated PLAN surface ships, two required Soviet-aligned ships and finite air waves.
+- **Blue objective:** Destroy all hostile surface ships and the Han submarine, and reach the rendezvous with a surviving surface ship.
+- **Red:** One required Han-class submarine and seven required hostile surface ships (five PLAN and two Soviet-aligned) and finite air waves.
 - **Land role:** One Cross Slot radar, one four-round HY-2 launcher and one Type 65 AAA unit; no land-unit kill is required. Radar cueing, missile acquisition/firing, AAA engagement and exact sites/readiness are [UNKNOWN].
 - **Blue options:** Carrier/air/ASW assets or a surface-only fleet; a purchased submarine is useful but cannot be mandatory [BLOCKER].
 - **Zones:** Deployment and ASW search sectors [UNKNOWN]; no automatic omniscient detection.
-- **Outcome:** A player surface ship reaches the marked area and all five designated PLAN and two Soviet-aligned ships are destroyed; the auxiliary and submarine/aircraft kills are optional.
+- **Outcome:** A player surface ship reaches the marked area and all seven hostile surface ships and the Han submarine are destroyed; the auxiliary and enemy aircraft are optional.
 - **Continuity:** 600 points/cap.
 
 ### 4 - Northern Coastal Screen
 
 - **Operating area:** Yellow Sea approaches near Qingdao, centered at 36.0N, 121.0E.
-- **Blue objective:** Reach the corridor exit with a surviving surface ship and destroy the designated attack group.
-- **Red:** Three designated PLAN ships, two required Soviet-aligned ships and finite air waves.
+- **Blue objective:** Destroy all hostile surface ships and reach the corridor exit with a surviving surface ship.
+- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned) and finite air waves.
 - **Support:** Australian-chartered transport is a neutral mission entity; Tsuiki is configured for player airbase preparation.
 - **Land role:** One Cross Slot radar, one four-round HY-2 launcher, a Soviet SA-2/HQ-2 gameplay proxy and one Type 65 AAA unit form a limited layered presence. China override, engagement and terrain are [UNKNOWN].
 - **Zones:** Route, forward patrol and air intercept area; no continuous air-defence wall.
-- **Outcome:** A player surface ship reaches the corridor exit and the designated surface threat is destroyed.
+- **Outcome:** A player surface ship reaches the corridor exit and all seven hostile surface ships are destroyed.
 
 ### 5 - Sensor Shadow
 
 - **Operating area:** Zhoushan approaches in the East China Sea, centered at 30.0N, 122.55E. The center was shifted toward the coast so the represented site is within the database radar range; it is not the previous offshore operating area.
-- **Blue objective:** Clear the maritime approach and break the designated surface patrol.
-- **Red:** Two designated PLAN ships, two required Soviet-aligned ships and finite air waves, with one notional coastal radar site.
+- **Blue objective:** Clear the maritime approach and destroy all hostile surface ships.
+- **Red:** Six hostile surface ships (four PLAN and two Soviet-aligned) and finite air waves, with one notional coastal radar site.
 - **Land role:** One notional China-variant Cross Slot radar at 30.025N, 122.175E; the game file identifies an 80 km surface-search maximum. No SAM or coastal missile is deployed.
 - **Zones:** Search/contact areas are briefing graphics, not automatic detection or cueing. Radar tracks and any data link remain [UNKNOWN].
-- **Outcome:** Both designated PLAN ships and the two Soviet-aligned ships are destroyed.
+- **Outcome:** All six hostile surface ships are destroyed.
 
 ### 6 - Coastal Spear
 
 - **Operating area:** Qiongzhou approaches near Haikou, centered at 20.075N, 110.875E; the center was shifted toward the coast to make the limited land representation relevant.
-- **Blue objective:** Reach the corridor exit with a surviving surface ship and destroy the designated attackers.
-- **Red:** Three designated PLAN ships, two required Soviet-aligned ships, finite air waves, and notional land assets: one Cross Slot radar, one four-round HY-2 launcher, a Soviet SA-2 gameplay proxy for HQ-2, and one Type 65 AAA unit.
+- **Blue objective:** Destroy all hostile surface ships and reach the corridor exit with a surviving surface ship.
+- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, and notional land assets: one Cross Slot radar, one four-round HY-2 launcher, a Soviet SA-2 gameplay proxy for HQ-2, and one Type 65 AAA unit.
 - **Land role:** The SA-2 proxy is not a native HQ-2 model; a China nation override is unverified. Radar cueing, missile launch, gun engagement, and exact 2005 site/readiness are [UNKNOWN]. No land-site kill is required.
 - **Allied:** Optional player-purchased Adelaide-class frigate. No required specific purchase.
 - **Zones:** Convoy corridor and arrival area are authored graphics/trigger geometry; runtime behavior is [UNKNOWN].
-- **Outcome:** Player surface-ship arrival and destruction of all three designated PLAN and two Soviet-aligned ships; the merchant is optional.
+- **Outcome:** Player surface-ship arrival and destruction of all seven hostile surface ships; the merchant is optional.
 
 ### 7 - Northern Intercept
 
-- **Operating area:** Yellow Sea approaches near Qingdao, centered at 36.0N, 120.8E. The center was shifted toward the coast so the notional sites are within file-defined limits.
-- **Blue objective:** Reach the marked area and destroy the designated North Sea Fleet ships.
-- **Red:** Three designated PLAN ships, two required Soviet-aligned ships, finite air waves, one Cross Slot radar, two four-round HY-2 launchers, one Soviet SA-2/HQ-2 gameplay proxy, and one Type 65 AAA unit at notional coastal coordinates.
+- **Operating area:** Eastern Yellow Sea approaches off Shandong, with tactical center 36.12N, 121.05E and a broader east-west briefing sector. The operation is distinct from Mission 4's Qingdao-centered screen; coastal sites remain notional mainland defenses.
+- **Blue objective:** Destroy all hostile surface ships and reach the marked safe station with a surviving surface ship.
+- **Red:** Seven hostile surface ships (five PLAN and two Soviet-aligned), finite air waves, one Cross Slot radar, two four-round HY-2 launchers, one Soviet SA-2/HQ-2 gameplay proxy, and one Type 65 AAA unit at notional coastal coordinates.
 - **Land role:** This is a higher-presence tier than Mission 6. The SA-2 model is not a native HQ-2; the China override, detection, cueing, acquisition, launch, gun engagement, exact historical sites, and terrain placement are [UNKNOWN]. Land-unit kills are not objectives.
 - **Zones:** Two search sectors and a patrol route [ASSESSMENT].
-- **Outcome:** A player surface ship reaches the marked safe station and all three designated PLAN and two Soviet-aligned ships are destroyed; the support vessel is optional.
+- **Outcome:** A player surface ship reaches the marked safe station and all seven hostile surface ships are destroyed; the support vessel is optional.
 
 ### 8 - Airfield Watch
 
-- **Operating area:** Sea west of Kadena, centered at 26.35N 127.2E; the base is represented at its actual map coordinates.
-- **Blue objective:** Protect the Kadena airbase land-unit asset and destroy the three designated PLAN and three Soviet-aligned ships.
-- **Red:** Three designated PLAN ships, three required Soviet-aligned ships and finite air waves.
+- **Operating area:** Kadena and the southern Ryukyu approaches, centered at 26.35N 127.2E; the broader operating area covers western and southern approaches while the base remains represented at its actual map coordinates.
+- **Blue objective:** Protect the Kadena airbase land-unit asset and destroy all eight hostile surface ships.
+- **Red:** Five hostile PLAN surface ships, three Soviet-aligned surface ships and finite air waves.
 - **Support:** The base is a protected objective and is configured for Airbase Preparation; preparation, launch and recovery remain [UNKNOWN].
 - **Land role:** No enemy land radar, SAM, or point-defence unit is deployed.
-- **Outcome:** The Kadena asset survives and the three designated PLAN and three Soviet-aligned ships are destroyed.
+- **Outcome:** The Kadena asset survives and all eight hostile surface ships are destroyed.
 
 ### 9 - Strait Pressure
 
-- **Operating area:** Northern Taiwan Strait approaches near Fujian, centered at 26.025N, 119.975E; the shift keeps the mission's maritime focus while bringing notional coastal assets within configured ranges.
-- **Blue objective:** Reach the corridor with a surviving surface ship and disrupt the designated PLAN surface movement.
-- **Red:** Three designated PLAN ships, three required Soviet-aligned ships, one Han submarine, finite air waves, two Cross Slot radars, two four-round HY-2 launchers, a Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
+- **Operating area:** A north-south transit area east of Taiwan toward the Ryukyu approaches, with its briefing-map operating-area center at 26.4N, 121.718E. Mainland land units remain near the western edge as background context; no coastal radar or weapon coverage across Taiwan is implied.
+- **Blue objective:** Destroy all hostile surface ships and the Han submarine, and reach the corridor with a surviving surface ship.
+- **Red:** Five PLAN and three Soviet-aligned hostile surface ships, one Han submarine (all are required kills), finite air waves, two Cross Slot radars, two four-round HY-2 launchers, a Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
 - **Neutral:** Taiwan and civilian traffic remain noncombatant; no invasion is implied.
 - **Land role:** This is the first strong post-Mission-7 coastal tier. Radar cueing, HY-2 acquisition/firing, SA-2 proxy override/engagement, AAA behavior and exact sites/readiness are [UNKNOWN]; land units are not required kills.
 - **Zones:** Search corridor and exclusion policy/graphic [UNKNOWN].
-- **Outcome:** A player surface ship reaches the destination and all three designated PLAN and three Soviet-aligned ships are destroyed; the merchant is optional.
+- **Outcome:** A player surface ship reaches the destination and all eight hostile surface ships and the Han submarine are destroyed; the merchant and enemy aircraft are optional.
 
 ### 10 - Pacific Shield
 
-- **Operating area:** Zhejiang coastal approaches in the East China Sea, centered at 29.7N, 122.55E. The final scenario was shifted west and its contact geometry adjusted to place the strongest notional network within configured ranges; actual sea/terrain placement remains [UNKNOWN].
-- **Blue objective:** Defend the reinforced coalition group, defeat the designated immediate threat and resolve the crisis.
-- **Red:** Six designated PLAN combatants, three required Soviet-aligned ships, one Han submarine, finite air waves, and seven notional coastal units: two Cross Slot radars, three four-round HY-2 launchers, one Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
+- **Operating area:** Zhejiang approaches in a wide East China Sea operating area, centered at 29.7N, 122.55E. Separate northern and southern approach arcs broaden the finale while keeping the strongest notional coastal network near the mainland; actual sea/terrain placement remains [UNKNOWN].
+- **Blue objective:** Destroy all hostile surface ships and the Han submarine while preserving at least one coalition vessel.
+- **Red:** Nine PLAN and three Soviet-aligned hostile surface ships, plus one Han submarine, finite air waves, and seven notional coastal units: two Cross Slot radars, three four-round HY-2 launchers, one Soviet SA-2/HQ-2 proxy and one Type 65 AAA unit.
 - **Land role:** Strongest authored coastal tier. Radar, missile, SAM, faction-override, terrain and engagement behavior are [UNKNOWN]; the land units are not required kills and their coordinates are not historical battery claims.
 - **Blue options:** Purchasable carrier, surface ships, submarines and aircraft; no required flagship or composition.
 - **Zones:** One operational area, separate approach arcs and optional support orbits [ASSESSMENT]; no continuous coverage wall.
-- **Outcome:** Victory on designated surface forces defeated and task force surviving. Defeat on no player vessels.
+- **Outcome:** Victory when all twelve hostile surface ships and the Han submarine are destroyed and at least one coalition vessel survives. Defeat on no player vessels.
 - **Pacing:** The offshore approach may require time compression; actual duration needs playtesting.
 
 ## Entity and zone classification
 
-Ship deployment estimates cover the authored surface-ship start positions, with a separate circle for the distant AWACS escort; radar, missile and AAA outlines use the installed asset-definition maxima [FILE]. Visual/editor verification remains [UNKNOWN]. Every proposed zone must be classified as:
+The estimated enemy surface-activity area broadly covers authored non-escort ship starts [FILE]. Tactical range and patrol overlays are omitted from the maps to reduce clutter and limit pre-mission detail. The submarine deployment rectangle remains a functional 1,000 nm zone and is shown only on the briefing map. Visual/editor verification remains [UNKNOWN]. Every proposed zone must be classified as:
 
 1. `Engine-supported gameplay zone` only after placement/trigger testing.
 2. `Briefing-map graphic` for route, contact, destination or estimate labels.
@@ -217,7 +217,7 @@ This table summarizes the hostile units actually placed in the ten mission INIs.
 | 9 - Strait Pressure | 3 Type 053H3, 1 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny, 1 Slava | 1 Han-class | 6 J-7C (2 Strike, 4 AirToAir), 2 H-6D (AntiShip), 2 J-10A (AirToAir), 1 KJ-100A (Recon) | 6 |
 | 10 - Pacific Shield | 6 Type 053H3, 2 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny, 1 Slava | 1 Han-class | 8 J-7C (2 Strike, 6 AirToAir), 4 H-6D (AntiShip), 4 J-10A (2 AirToAirIntercept, 2 Strike), 1 KJ-100A (Recon) | 7 |
 
-Aircraft figures are authored mission entries, not a runtime-confirmed aircraft count. `Squadron1` is used for the listed airframes; each entry's named loadout is authored in the mission INI. Most hostile aircraft are initially disabled and enabled by timed triggers. The game has not been used to verify activation, sortie size, AI behavior, recovery or loadout stores. Surface-unit counts include fixed escort ships and do not imply that every ship is a required objective; read the mission objectives and triggers for target requirements.
+Aircraft figures are authored mission entries, not a runtime-confirmed aircraft count. `Squadron1` is used for the listed airframes; each entry's named loadout is authored in the mission INI. Most hostile aircraft are initially disabled and enabled by timed triggers. Combat aircraft now activate in coordinated groups of two or more, with bomber packages accompanied by fighters and other flights staggered across the mission. The game has not been used to verify activation, sortie size, AI behavior, recovery or loadout stores. Surface-unit counts include fixed escort ships and do not imply that every ship is a required objective; read the mission objectives and triggers for target requirements.
 
 The active campaign is China-focused, not China-only: its scenario also includes a fictional Soviet-aligned surface group beginning in Mission 3. No North Korean force is currently authored. Historical framing, variant/service-date limitations and evidence labels are in [Campaign-Reference.md](Campaign-Reference.md) and [the 2005 historical source](sea_power_2005_campaign_source_of_truth.md).
 
