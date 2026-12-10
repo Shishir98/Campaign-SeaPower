@@ -268,7 +268,7 @@ class CampaignValidationTests(unittest.TestCase):
                     modified["Taskforce1Aircraft3"]["RelativePositionInNM"] = "1000,10000,1000"
                     report = campaign.Report()
                     campaign.check_air_operations(path, modified, None, report)
-                    self.assertTrue(any("more than 10 NM" in error for error in report.errors))
+                    self.assertTrue(any("15-55 NM" in error for error in report.errors))
                     modified = deepcopy(sections)
                     del modified["Taskforce1Aircraft3"]
                     report = campaign.Report()
@@ -558,6 +558,149 @@ class CampaignValidationTests(unittest.TestCase):
         campaign.check_submarine_deployment_zone(Path("mission.ini"), sections, report)
         self.assertTrue(any("at least 1000 NM" in error for error in report.errors))
         self.assertTrue(any("must allow submarines only" in error for error in report.errors))
+
+    def test_coastal_defenses_are_active_radar_and_mutually_covered(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        for path in sorted(MISSIONS.glob("*.ini")):
+            mission_number = int(path.name[:2])
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_coastal_defense(mission_number, path, sections, inventory, report)
+                self.assertFalse(report.errors, report.errors)
+
+                for name, values in sections.items():
+                    if re.fullmatch(r"Taskforce2LandUnit\d+", name):
+                        self.assertIn(values.get("Type"), campaign.RADAR_EQUIPPED_COASTAL_ASSETS)
+                        self.assertEqual(values.get("RadarsActive"), "True")
+                        self.assertFalse(values.get("Waypoints", "").strip())
+
+                if mission_number in (3, 4, 6, 7, 9, 10):
+                    modified = deepcopy(sections)
+                    rubezh_name = next(
+                        name for name, unit in modified.items()
+                        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                        and unit.get("Type") == "wp_asc_rubezh"
+                    )
+                    modified[rubezh_name]["RadarsActive"] = "False"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("RadarsActive=True" in error for error in report.errors))
+
+                if mission_number in campaign.COASTAL_DEFENSE_EXPECTATIONS and any(
+                    unit.get("Type") == "wp_sa-8_launcher"
+                    for name, unit in sections.items()
+                    if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                ):
+                    modified = deepcopy(sections)
+                    sa8_name = next(
+                        name for name, unit in modified.items()
+                        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                        and unit.get("Type") == "wp_sa-8_launcher"
+                    )
+                    modified[sa8_name]["RadarsActive"] = "False"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("RadarsActive=True" in error for error in report.errors))
+
+                    modified = deepcopy(sections)
+                    modified[sa8_name]["GeoPosition"] = "0,0,grounded"
+                    report = campaign.Report()
+                    campaign.check_coastal_defense(mission_number, path, modified, inventory, report)
+                    self.assertTrue(any("SA-8 SHORAD proxy" in error for error in report.errors))
+
+    def test_highres_terrain_and_deployment_zone_reject_islands_and_shallow_shore(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Zone_Deployment": {"GeoPoint": "0,0", "WidthNm": "32", "HeightNm": "32"},
+            "Taskforce2Vessel1": {
+                "RelativePositionInNM": "0,0,0",
+                "Waypoints": "10,0,0",
+                "Telegraph": "3",
+                "Heading": "90",
+            },
+        }
+        fake_hires = unittest.mock.MagicMock()
+        fake_hires.available = True
+        fake_hires.elevation.side_effect = lambda lat, lon: 15 if 0.07 < lon < 0.09 else -100
+        fake_hires.land_clearance_nm.return_value = 0.2
+        report = campaign.Report()
+        with patch.object(campaign, "lowres_elevation", return_value=-100), patch.object(
+            campaign, "lowres_land_clearance_nm", return_value=25.0
+        ):
+            campaign.check_surface_terrain(
+                Path("mission.ini"), sections, b"", report, hires_terrain=fake_hires
+            )
+        self.assertTrue(any("high-res water clearance" in error for error in report.errors))
+        self.assertTrue(any("deployment zone passes within" in error for error in report.errors))
+
+    def test_emcon_air_tasking_slot_and_waypoint_sensor_commands(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        for path in sorted(MISSIONS.glob("*.ini")):
+            report = campaign.Report()
+            sections, _ = campaign.check_mission(path, inventory, report)
+            self.assertFalse(report.errors, report.errors)
+            if int(path.name[:2]) >= 2:
+                self.assertEqual(sections["Taskforce1Aircraft1"]["TaskForceModeAirTaskingSlot"], "1")
+                self.assertEqual(sections["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"], "1")
+                self.assertEqual(sections["Taskforce1Aircraft1"]["RadarsActive"], "False")
+                self.assertEqual(sections["Taskforce1Aircraft2"]["RadarsActive"], "False")
+                self.assertEqual(sections["Taskforce1Aircraft3"]["RadarsActive"], "False")
+                bad_air = deepcopy(sections)
+                bad_air["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"] = "2"
+                bad_air["Taskforce1Aircraft1"]["RadarsActive"] = "True"
+                air_report = campaign.Report()
+                campaign.check_air_operations(path, bad_air, None, air_report)
+                self.assertTrue(any("incorrect player Air Tasking role or slot" in e for e in air_report.errors))
+                self.assertTrue(any("RadarsActive=False" in e for e in air_report.errors))
+
+        bad_ship = {
+            "RelativePositionInNM": "0,0,0",
+            "Waypoints": "10,0,0/SetSensors,BogusMode",
+            "Heading": "270",
+        }
+        cmd_report = campaign.Report()
+        campaign.check_waypoint_commands_and_heading(Path("mission.ini"), "Taskforce2Vessel1", bad_ship, cmd_report)
+        self.assertTrue(any("invalid waypoint command" in e for e in cmd_report.errors))
+        self.assertTrue(any("initial Heading" in e for e in cmd_report.errors))
+
+    def test_localization_references_and_destination_symbol_alignment(self):
+        for path in sorted(MISSIONS.glob("*.ini")):
+            sections = campaign.parse_ini(path, campaign.Report())
+            report = campaign.Report()
+            campaign.check_trigger_references(path, sections, report)
+            campaign.check_geometry(path, sections, report)
+            self.assertFalse(report.errors, report.errors)
+
+        m03 = campaign.parse_ini(MISSIONS / "03 Quiet Water.ini", campaign.Report())
+        del m03["Language_en"]["AuxiliaryDestinationLabel"]
+        m03["MapSymbol_AuxiliaryDestination"]["GeoPoint"] = "30.500000,122.612000"
+        report = campaign.Report()
+        campaign.check_trigger_references(MISSIONS / "03 Quiet Water.ini", m03, report)
+        campaign.check_geometry(MISSIONS / "03 Quiet Water.ini", m03, report)
+        self.assertTrue(any("AuxiliaryDestinationLabel" in e for e in report.errors))
+        self.assertTrue(any("destination symbol does not align" in e for e in report.errors))
+
+    def test_player_roster_dates_and_campaign_intro_submarine_policy(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        roster = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "player_task_force_roster.ini", campaign.Report())
+        report = campaign.Report()
+        campaign.check_player_roster(roster, inventory, report)
+        self.assertFalse(report.errors, report.errors)
+
+        bad_roster = deepcopy(roster)
+        bad_roster["AllowedVessels"]["usn_dd_spruance_vls_lamps-3"] = "Variant1,Variant3|165"
+        bad_report = campaign.Report()
+        campaign.check_player_roster(bad_roster, inventory, bad_report)
+        self.assertTrue(any("out of 2005 service-date range" in e for e in bad_report.errors))
+
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        m03_sections = campaign.parse_ini(MISSIONS / "03 Quiet Water.ini", campaign.Report())
+        bad_meta = deepcopy(camp["Mission3"])
+        bad_meta["MissionIntro_en"] = "Destroy ships; submarine kills are optional."
+        intro_report = campaign.Report()
+        campaign.check_briefing_date(MISSIONS / "03 Quiet Water.ini", m03_sections, bad_meta, ROOT, intro_report)
+        self.assertTrue(any("required Han submarine kill" in e for e in intro_report.errors))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
     PACIFIC SHIELD - 3. QUIET WATER
     <LineBreak/>12 October 2005
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>A designated Australian relief auxiliary is proceeding through the Zhejiang coastal approaches. PLAN surface scouts and a submarine are approaching from separate directions; one notional Cross Slot radar, one HY-2 launcher and one Type 65 AAA unit represent a small coastal presence.
+    <LineBreak/>A designated Australian relief auxiliary is proceeding through the Zhejiang coastal approaches. PLAN surface scouts and a submarine are approaching from separate directions; one notional Cross Slot radar, a Soviet 4K51 Rubezh coastal missile proxy with Plank Shave radar, and a Soviet SA-8 short-range SAM proxy represent a small coastal presence.
     <LineBreak/>The Udaloy and two Jianghu II frigates lead the surface screen; the Han submarine is an early underwater threat. The 052B and Soviet destroyer group are deeper.
     <LineBreak/><LineBreak/>MISSION
     <LineBreak/>Destroy all hostile surface ships and send at least one surviving coalition surface ship to the marked rendezvous, in either order. The auxiliary is optional traffic; losing all coalition surface vessels fails the mission.
@@ -12,8 +12,8 @@
     <LineBreak/>All hostile surface ships and the Han submarine are required kills. Enemy aircraft and land units are optional kills.
     <LineBreak/><LineBreak/>PLANNING
     <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>Use the marked deployment area; ship-spread and system-range outlines are estimates, not engine-enforced boundaries. Radar cueing, HY-2 acquisition/firing, AAA engagement and exact 2005 site/readiness are unverified; land units are not required kills. Enemy aircraft are finite pre-positioned flights, not recurring sorties.
+    <LineBreak/>Use the marked deployment area; ship-spread and system-range outlines are estimates, not engine-enforced boundaries. Radar cueing, Rubezh acquisition/firing, SA-8 engagement and exact 2005 site/readiness are unverified; land units are not required kills. Enemy aircraft are finite pre-positioned flights, not recurring sorties.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. Ship outlines estimate the initial Chinese and Soviet-aligned surface groups; radar, missile and AAA outlines use local asset-definition maxima, adding half the site spread where like systems are grouped. HY-2's 50 nm file launch maximum is separate from its 15 nm seeker-active range. The SA-2 is a Soviet-definition proxy for HQ-2. No verified 2005 Chinese short-range SAM is staged, so none is shown; Type 65 is AAA, not a SAM. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
