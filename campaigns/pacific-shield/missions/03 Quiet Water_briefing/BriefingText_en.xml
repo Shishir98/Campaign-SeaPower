@@ -4,16 +4,15 @@
     PACIFIC SHIELD - 3. QUIET WATER
     <LineBreak/>12 October 2005
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>A designated Australian relief auxiliary is proceeding through the Zhejiang coastal approaches. PLAN surface scouts and a submarine are approaching from separate directions; one notional Cross Slot radar, a Soviet 4K51 Rubezh coastal missile proxy with Plank Shave radar, and a Soviet SA-8 short-range SAM proxy represent a small coastal presence.
-    <LineBreak/>The Udaloy and two Jianghu II frigates lead the surface screen; the Han submarine is an early underwater threat. The 052B and Soviet destroyer group are deeper.
+    <LineBreak/>This is a submarine-only operation in the Zhejiang coastal approaches. Coalition surface ships and airwings are held back while your Task Force submarine(s) ambush a compact hostile surface force: a Soviet Udaloy ASW destroyer leading the screen, followed by a PLAN Type 052B destroyer and a Type 053H3 frigate.
+    <LineBreak/>Underwater resistance consists of a quiet Russian-aligned Kilo SSK screening the forward approach. Enemy aviation is dedicated to ASW: a PLAN SH-5 flying boat and a shipborne Ka-27 helicopter are patrolling with sonobuoys. Neutral merchant vessels and whale pods are active in the sector, generating acoustic clutter. One notional Cross Slot radar, a 4K51 Rubezh coastal missile proxy, and an SA-8 SHORAD proxy remain ashore.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Destroy all hostile surface ships and send at least one surviving coalition surface ship to the marked rendezvous, in either order. The auxiliary is optional traffic; losing all coalition surface vessels fails the mission.
-    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
-    <LineBreak/>All hostile surface ships and the Han submarine are required kills. Enemy aircraft and land units are optional kills.
+    <LineBreak/>Deploy your Task Force submarine(s) in the marked submarine deployment zone and destroy all three hostile surface ships and the Kilo submarine.
+    <LineBreak/>Enemy ASW aircraft, helicopters, neutral traffic, marine life, and coastal land units are optional and not required for victory. Losing all coalition submarines fails the mission.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>Use the marked deployment area; ship-spread and system-range outlines are estimates, not engine-enforced boundaries. Radar cueing, Rubezh acquisition/firing, SA-8 engagement and exact 2005 site/readiness are unverified; land units are not required kills. Enemy aircraft are finite pre-positioned flights, not recurring sorties.
+    <LineBreak/>Purchase at least one submarine in the Task Force Builder before launching this mission; coalition surface ships and airbase/carrier aircraft do not deploy.
+    <LineBreak/>Maintain acoustic stealth during the approach, classify submerged contacts carefully to distinguish hostile submarines from whales, and watch for sonobuoy barriers and active-sonar prosecution once detected. Enemy ASW aircraft and helicopters are finite pre-positioned flights, not recurring sorties.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The submarine deployment zone marks the recommended deep-water starting sector at least 35 nm from initial hostile surface, submarine, and active ASW air positions. Shanghai is a geographic reference point only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
