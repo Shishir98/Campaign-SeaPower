@@ -39,11 +39,11 @@ Campaign maps show the operating area, surface deployment zone, essential object
 |---|---|---|---|
 | 1 | 3 Oct 2005, 1400 mission time | Hainan coastal approaches, 19.1N 111.4E | Investigate PLAN interceptions with one notional coastal-surveillance radar. |
 | 2 | 8 Oct 2005, 1400 mission time | Taiwan Strait near Fujian, 24.5N 119.4E | Reach the destination and defeat six PLAN raiders; merchant traffic is optional. |
-| 3 | 12 Oct 2005, 1400 mission time | Zhejiang coastal approaches, 29.8N 122.9E | Submarine-only ambush (easier): destroy all three hostile surface ships and the escorting Kilo submarine amid ASW air and whale pods. |
+| 3 | 12 Oct 2005, 1400 mission time | Zhejiang coastal approaches, 29.8N 122.9E | Optional submarine-only ambush (easier): destroy both hostile surface ships and the escorting Kilo submarine amid ASW helicopter cover and whale pods. |
 | 4 | 16 Oct 2005, 1200 mission time | Yellow Sea near Qingdao, 36.0N 121.0E | Reach the corridor exit and destroy all seven hostile surface ships; the transport is optional. |
 | 5 | 20 Oct 2005, 1000 mission time | Zhoushan approaches, East China Sea, 30.0N 122.55E | Defeat the three-ship opening column near a notional Chinese Cross Slot surface-surveillance radar; no SAM or coastal missile is deployed. |
 | 6 | 24 Oct 2005, 1400 mission time | Qiongzhou approaches near Haikou, 20.075N 110.875E | Reach the corridor exit and destroy all hostile surface ships; merchant traffic is optional. |
-| 7 | 28 Oct 2005, 0800 mission time | Eastern Yellow Sea approaches off Shandong; tactical center 36.12N 121.05E | High-threat submarine-only intercept (harder): destroy all four hostile surface ships and both escorting submarines under layered ASW air and sonar pressure. |
+| 7 | 28 Oct 2005, 0800 mission time | Eastern Yellow Sea approaches off Shandong; tactical center 36.12N 121.05E | Optional high-threat submarine-only intercept (harder): destroy all three hostile surface ships and both escorting submarines under ASW air and sonar pressure. |
 | 8 | 1 Nov 2005, 1300 mission time | Kadena and southern Ryukyu approaches, 26.35N 127.2E | Defend Kadena while hostile groups approach across the island-chain operating area. |
 | 9 | 5 Nov 2005, 0600 mission time | Taiwan east-coast and Ryukyu approaches; operating-area center 26.4N 121.718E | Escort coalition shipping through a broad north-south transit area and destroy all hostile surface ships; the mainland land units are background context. |
 | 10 | 10 Nov 2005, 1400 mission time | Zhejiang approaches, wide East China Sea operating area, 29.7N 122.55E | Defeat all twelve hostile surface ships across multiple approach arcs near the strongest notional coastal-defence group; the Han submarine is also required; aircraft kills are optional. |
@@ -111,16 +111,16 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 - **Outcome:** A player surface ship arrives and all six hostile surface ships are destroyed; the merchant is optional.
 - **Continuity:** 400 points/cap; no Australian purchase is required.
 
-### 3 - Quiet Water
+### 3 - Quiet Water (Optional)
 
-- **Operating area:** Zhejiang coastal approaches, centered at 29.8N, 122.9E, with a tactical `32×24 NM` deep-water `Zone_SubmarineDeployment` at `>= 35 NM` from all hostile starting positions.
-- **Blue objective:** Submarine-only ambush (`TaskForceModeIncludesTaskForce=False`, `TaskForceModeIncludesAirwing=False`, `TaskForceModeIncludesSubmarine=True`). Destroy all three hostile surface ships and the escorting Kilo submarine.
-- **Red:** Three required surface ships (`wp_bpk_udaloy`, `plan_type_052b_2004`, `plan_type_053h3_p1`), one required `wp_ss_kilo` SSK, two finite ASW air flights (`plan_sh-5` and shipborne `wp_ka-27`), and four whale biologics (`bio_fin_whale`, `bio_humpback_whale`).
+- **Operating area:** Zhejiang coastal approaches, centered at 29.8N, 122.9E, with a tactical `24×24 NM` deep-water `Zone_SubmarineDeployment` at `>= 18 NM` from all hostile starting positions (30+ NM from anchor).
+- **Blue objective:** Optional `Generated` submarine-only side mission unlocked alongside Mission 4 (`Parents=2` on both Missions 3 and 4; `TaskForceModeMissionGenerationType=Generated`, `MinVessels=0`, `MaxVessels=0`, `MinSubmarines=1`, `MaxSubmarines=6`, `TaskForceModeDeploymentOptions=True`, `TaskForceModeEnableTaskForceBuilder=True`, `TaskForceModeIncludesTaskForce=False`, `TaskForceModeIncludesAirwing=False`, `TaskForceModeIncludesSubmarine=True`). Destroy both hostile surface ships and the escorting Kilo submarine.
+- **Red:** Two required surface ships (`wp_bpk_udaloy`, `plan_type_052b_2004`), one required `wp_ss_kilo` SSK cycling towed/active sonar and surface-search radar, one finite shipborne ASW flight (`wp_ka-27`), two neutral surface contacts, and four whale biologics (`bio_fin_whale`, `bio_humpback_whale`).
 - **Land role:** One Cross Slot radar, one four-round Soviet 4K51 Rubezh coastal missile proxy (with Plank Shave search radar), and one Soviet SA-8 short-range SAM proxy; no land-unit kill is required. Radar cueing, missile acquisition/firing, SHORAD engagement and exact sites/readiness are [UNKNOWN].
-- **Blue options:** Player Task Force Builder submarine(s) only; `MissionSpecialNote_en` on Missions 2 and 3 reminds the player to purchase at least one submarine before launching. `Generated` submarine-only spawning remains [UNKNOWN] until verified on a fresh save.
+- **Blue options:** Player selects and deploys any owned submarine(s) from their Task Force (`TaskForceModePlaceholderUnit=True` on `Taskforce1Submarine1`); surface task force and airwing do not deploy. Starting engagement range is tightened to 30–40 NM (30 NM minimum) with enemy escorts and submarine running phased active/towed sonar and radar loops.
 - **Zones:** Single tactical `Zone_SubmarineDeployment` visible on both `CampaignMap` and `BriefingMap`; no automatic omniscient detection.
-- **Outcome:** All three hostile surface ships and the Kilo submarine are destroyed while at least one coalition submarine survives; ASW aircraft, helicopters, neutral traffic, whales, and coastal land units are optional.
-- **Continuity:** 600 points/cap.
+- **Outcome:** Both hostile surface ships and the Kilo submarine are destroyed while at least one coalition submarine survives; ASW helicopter, neutral traffic, whales, and coastal land units are optional.
+- **Continuity:** Optional 600 points/cap; Mission 4 unlocks from Mission 2 regardless of whether Mission 3 is played.
 
 ### 4 - Northern Coastal Screen
 
@@ -151,14 +151,14 @@ The configured rewards, cap increases, Builder costs, point returns, repairs and
 - **Zones:** Convoy corridor and arrival area are authored graphics/trigger geometry; runtime behavior is [UNKNOWN].
 - **Outcome:** Player surface-ship arrival and destruction of all seven hostile surface ships; the merchant is optional.
 
-### 7 - Northern Intercept
+### 7 - Northern Intercept (Optional)
 
-- **Operating area:** Eastern Yellow Sea approaches off Shandong, with tactical center 36.12N, 121.05E and a tactical `32×24 NM` `Zone_SubmarineDeployment` at `>= 35 NM` from all hostile starting positions. The operation is distinct from Mission 4's Qingdao-centered screen; coastal sites remain notional mainland defenses.
-- **Blue objective:** High-threat submarine-only intercept (`TaskForceModeIncludesTaskForce=False`, `TaskForceModeIncludesAirwing=False`, `TaskForceModeIncludesSubmarine=True`). Destroy all four hostile surface ships and both escorting submarines.
-- **Red:** Four required surface ships (`plan_type_052b_2004`, `plan_type_053h3_p1`, `wp_bpk_udaloy`, `wp_em_sovremenny`), two required submarines (`wp_ssn_victor3_imp`, `wp_ss_kilo`), three finite ASW air flights (`wp_tu-142m`, shipborne `wp_ka-27`, and staged shipborne `plan_ka-28`), six whale biologics (`bio_fin_whale`, `bio_humpback_whale`, `bio_blue_whale`), and optional Qingdao coastal-defense proxies ashore.
+- **Operating area:** Eastern Yellow Sea approaches off Shandong, with tactical center 36.12N, 121.05E and a tactical `24×24 NM` `Zone_SubmarineDeployment` at `>= 18 NM` from all hostile starting positions (30+ NM from anchor). The operation is distinct from Mission 4's Qingdao-centered screen; coastal sites remain notional mainland defenses.
+- **Blue objective:** Optional `Generated` high-threat submarine-only side mission unlocked alongside Mission 8 (`Parents=6` on both Missions 7 and 8; `TaskForceModeMissionGenerationType=Generated`, `MinVessels=0`, `MaxVessels=0`, `MinSubmarines=1`, `MaxSubmarines=6`, `TaskForceModeDeploymentOptions=True`, `TaskForceModeEnableTaskForceBuilder=True`, `TaskForceModeIncludesTaskForce=False`, `TaskForceModeIncludesAirwing=False`, `TaskForceModeIncludesSubmarine=True`). Destroy all three hostile surface ships and both escorting submarines.
+- **Red:** Three required surface ships (`plan_type_052b_2004`, `wp_bpk_udaloy`, `wp_em_sovremenny`), two required submarines (`wp_ssn_victor3_imp`, `wp_ss_kilo`) cycling towed/active sonar and surface-search radar, two finite ASW air flights (`wp_tu-142m` and shipborne `wp_ka-27`), two neutral surface contacts, six whale biologics (`bio_fin_whale`, `bio_humpback_whale`, `bio_blue_whale`), and optional Qingdao coastal-defense proxies ashore.
 - **Land role:** This is a higher-presence tier than Mission 6. The Rubezh, SA-2 and SA-8 models are Soviet-definition gameplay proxies; the China override, detection, cueing, acquisition, launch, SHORAD engagement, exact historical sites, and terrain placement are [UNKNOWN]. Land-unit kills are not objectives.
-- **Zones:** Single tactical `Zone_SubmarineDeployment` visible on both `CampaignMap` and `BriefingMap`; `MissionSpecialNote_en` on Missions 6 and 7 reminds the player to ensure purchased submarine(s) are in the Task Force.
-- **Outcome:** All four hostile surface ships and both hostile submarines are destroyed while at least one coalition submarine survives; ASW aircraft, helicopters, neutral traffic, whales, and coastal land units are optional.
+- **Zones:** Single tactical `Zone_SubmarineDeployment` visible on both `CampaignMap` and `BriefingMap`; player deploys any owned submarine(s) from their Task Force (`TaskForceModePlaceholderUnit=True` on `Taskforce1Submarine1`).
+- **Outcome:** All three hostile surface ships and both hostile submarines are destroyed while at least one coalition submarine survives; ASW aircraft, helicopter, neutral traffic, whales, and coastal land units are optional. Mission 8 unlocks from Mission 6 regardless of whether Mission 7 is played.
 
 ### 8 - Airfield Watch
 
@@ -208,11 +208,11 @@ This table summarizes the hostile units actually placed in the ten mission INIs.
 |---|---|---|---|---|---:|
 | 1 - Shipping Contact | 3 Type 053H3, 1 Type 052B | - | - | 4 J-7C (2 Strike, 2 AirToAir), 1 KJ-100A (Recon) | 1 |
 | 2 - Taiwan Strait Lifeline | 2 Jianghu II, 3 Type 053H3, 1 Type 052B | - | - | 6 J-7C (2 Strike, 4 AirToAir), 1 KJ-100A (Recon) | 2 |
-| 3 - Quiet Water *(Submarine-only)* | 1 Type 053H3, 1 Type 052B | 1 Udaloy | 1 Kilo-class | 1 SH-5 (ASW), 1 Ka-27 (ASW) + 4 whale biologics | 3 |
+| 3 - Quiet Water *(Optional submarine-only)* | 1 Type 052B | 1 Udaloy | 1 Kilo-class | 1 Ka-27 (ASW) + 4 whale biologics | 3 |
 | 4 - Northern Coastal Screen | 2 Jianghu II, 1 Type 053H3, 1 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny | - | 6 J-7C (2 Strike, 4 AirToAir), 2 H-6D (AntiShip), 1 KJ-100A (Recon) | 4 |
 | 5 - Sensor Shadow | 3 Type 053H3, 1 Type 052B | 1 Udaloy, 1 Sovremenny | - | 4 J-7C (2 Strike, 2 AirToAir), 1 KJ-100A (Recon) | 1 |
 | 6 - Coastal Spear | 1 Jianghu II, 2 Type 053H3, 1 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny | - | 4 J-7C (2 Strike, 2 AirToAir), 2 H-6D (AntiShip), 1 KJ-100A (Recon) | 4 |
-| 7 - Northern Intercept *(Submarine-only)* | 1 Type 053H3, 1 Type 052B | 1 Udaloy, 1 Sovremenny | 1 Victor III Imp, 1 Kilo-class | 1 Tu-142M (ASW), 1 Ka-27 (ASW), 1 Ka-28 (ASW) + 6 whale biologics | 5 |
+| 7 - Northern Intercept *(Optional submarine-only)* | 1 Type 052B | 1 Udaloy, 1 Sovremenny | 1 Victor III Imp, 1 Kilo-class | 1 Tu-142M (ASW), 1 Ka-27 (ASW) + 6 whale biologics | 5 |
 | 8 - Airfield Watch | 1 Jianghu II, 1 Type 053H3, 2 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny, 1 Slava | - | 4 J-7C (2 Strike, 2 AirToAir), 2 H-6D (AntiShip), 2 J-10A (AirToAir), 1 KJ-100A (Recon) | 0 |
 | 9 - Strait Pressure | 3 Type 053H3, 1 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny, 1 Slava | 1 Han-class | 6 J-7C (2 Strike, 4 AirToAir), 2 H-6D (AntiShip), 2 J-10A (AirToAir), 1 KJ-100A (Recon) | 6 |
 | 10 - Pacific Shield | 6 Type 053H3, 2 Type 054, 1 Type 052B | 1 Udaloy, 1 Sovremenny, 1 Slava | 1 Han-class | 8 J-7C (2 Strike, 6 AirToAir), 4 H-6D (AntiShip), 4 J-10A (2 AirToAirIntercept, 2 Strike), 1 KJ-100A (Recon) | 7 |

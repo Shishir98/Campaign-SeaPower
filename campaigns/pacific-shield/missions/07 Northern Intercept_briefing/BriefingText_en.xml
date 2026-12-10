@@ -1,18 +1,18 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
-    PACIFIC SHIELD - 7. NORTHERN INTERCEPT
+    PACIFIC SHIELD - 7. NORTHERN INTERCEPT (OPTIONAL)
     <LineBreak/>28 October 2005
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>This is a high-threat submarine-only intercept in the eastern Yellow Sea. Coalition surface ships and airwings are held back while your Task Force submarine(s) hunt a North Sea Fleet and Soviet-aligned surface force advancing east from the Qingdao approaches: a Type 052B destroyer and Type 053H3 frigate in the van, with a Soviet Udaloy and Sovremenny trailing.
-    <LineBreak/>Two hostile submarines protect the formation: an Improved Victor III SSN screening the forward approaches and a quiet Russian-aligned Kilo SSK covering the Soviet destroyers. Layered enemy ASW aviation includes a Tu-142M Bear-F patrol laying sonobuoy barriers plus shipborne Ka-27 and Ka-28 ASW helicopters. Neutral shipping and whale pods add dense passive sonar clutter. A notional Qingdao coastal-defence group (Cross Slot, two Rubezh proxies, SA-2, and SA-8) remains ashore.
+    <LineBreak/>This is an optional high-threat submarine-only intercept in the eastern Yellow Sea. Coalition surface ships and airwings do not deploy while your selected Task Force submarine(s) hunt a North Sea Fleet and Soviet-aligned surface force advancing east from the Qingdao approaches: a Type 052B destroyer in the van, with a Soviet Udaloy and Sovremenny trailing.
+    <LineBreak/>Two hostile submarines protect the formation: an Improved Victor III SSN screening the forward approaches and a quiet Russian-aligned Kilo SSK covering the Soviet destroyers, both cycling towed/active sonar and surface-search radar sweeps. Enemy ASW aviation includes a Tu-142M Bear-F patrol laying sonobuoy barriers plus a shipborne Ka-27 ASW helicopter. Light neutral shipping and whale pods add passive sonar clutter. A notional Qingdao coastal-defence group (Cross Slot, two Rubezh proxies, SA-2, and SA-8) remains ashore.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Deploy your Task Force submarine(s) in the marked submarine deployment zone and destroy all four hostile surface ships and both hostile submarines.
-    <LineBreak/>Enemy ASW aircraft, helicopters, neutral traffic, marine life, and coastal land units are optional and not required for victory. Losing all coalition submarines fails the mission.
+    <LineBreak/>Deploy any submarine(s) you own from your Task Force in the marked submarine starting sector and destroy all three hostile surface ships and both hostile submarines.
+    <LineBreak/>Enemy ASW aircraft, helicopter, neutral traffic, marine life, and coastal land units are optional and not required for victory. Losing all deployed coalition submarines fails the mission.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Ensure your Task Force includes purchased submarine(s) in the Task Force Builder before launching this mission; coalition surface ships and airbase/carrier aircraft do not deploy.
-    <LineBreak/>Expect aggressive layered ASW prosecution from both fixed-wing sonobuoy barriers and shipborne helicopters, as well as quiet diesel-electric ambush pickets. Classify sonar contacts carefully amid whale pods and civilian shipping. Enemy ASW flights are finite pre-positioned sorties.
+    <LineBreak/>This is an optional side mission unlocked alongside Mission 8: you may skip it or deploy any submarine(s) owned by your Task Force. Your surface ships and airbase/carrier aircraft do not deploy.
+    <LineBreak/>Expect coordinated ASW prosecution from the fixed-wing sonobuoy barrier, shipborne helicopter, and enemy escorts and submarines cycling active hull sonar, towed arrays, and intermittent surface-search radar sweeps. Classify sonar contacts carefully amid whale pods and civilian shipping. Enemy ASW flights are finite pre-positioned sorties.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The submarine deployment zone marks the recommended deep-water starting sector at least 35 nm from initial hostile surface, submarine, and active ASW air positions. Any marked facility or coastal point is a geographic reference only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The submarine sector marks the starting deep-water operating area at least 30 nm from initial hostile surface and submarine positions. Any marked facility or coastal point is a geographic reference only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>

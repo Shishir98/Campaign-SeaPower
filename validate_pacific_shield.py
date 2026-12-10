@@ -161,13 +161,17 @@ ECHELON_BANDS_NM = {
     "Rear": (150.0, 200.0),
 }
 SUBMARINE_ONLY_MISSIONS = {3, 7}
-SUBMARINE_ONLY_MIN_HOSTILE_CLEARANCE_NM = 35.0
-SUBMARINE_ONLY_SUBMARINE_CLEARANCE_NM = (35.0, 68.0)
-SUBMARINE_ONLY_MIN_LAND_CLEARANCE_NM = 80.0
+SUBMARINE_ONLY_MIN_HOSTILE_CLEARANCE_NM = 18.0
+SUBMARINE_ONLY_SUBMARINE_CLEARANCE_NM = (18.0, 32.0)
+SUBMARINE_ONLY_MIN_LAND_CLEARANCE_NM = 65.0
 SUBMARINE_ONLY_ECHELON_BANDS_NM = {
-    "FirstContact": (35.0, 60.0),
-    "SecondEchelon": (50.0, 76.0),
-    "Rear": (65.0, 92.0),
+    "FirstContact": (30.0, 36.0),
+    "SecondEchelon": (34.0, 44.0),
+    "Rear": (42.0, 60.0),
+}
+TOWED_SONAR_SURFACE_TYPES = {
+    "wp_bpk_udaloy",
+    "plan_type_052b_2004",
 }
 ASW_AIRCRAFT_TYPES = {
     "plan_sh-5",
@@ -1153,6 +1157,16 @@ def check_deployment_assignment(
     if campaign_values.get("TaskForceModeDeploymentZoneRestrictions", "").casefold() != "false":
         report.error(f"{mission_path.name}: deployment zone restrictions must remain disabled")
     if sub_only:
+        if campaign_values.get("TaskForceModeMissionGenerationType", "").casefold() != "generated":
+            report.error(f"{mission_path.name}: submarine-only mission must set TaskForceModeMissionGenerationType=Generated")
+        if campaign_values.get("MinVessels") != "0" or campaign_values.get("MaxVessels") != "0":
+            report.error(f"{mission_path.name}: submarine-only mission must set MinVessels=0 and MaxVessels=0")
+        if as_int(campaign_values.get("MinSubmarines"), 0) < 1 or as_int(campaign_values.get("MaxSubmarines"), 0) < 2:
+            report.error(f"{mission_path.name}: submarine-only mission must allow deploying multiple owned submarines (MinSubmarines>=1, MaxSubmarines>=2)")
+        if campaign_values.get("TaskForceModeEnableTaskForceBuilder", "").casefold() != "true":
+            report.error(f"{mission_path.name}: submarine-only mission must set TaskForceModeEnableTaskForceBuilder=True")
+        if campaign_values.get("TaskForceModeDeploymentOptions", "").casefold() != "true":
+            report.error(f"{mission_path.name}: submarine-only mission must set TaskForceModeDeploymentOptions=True")
         if campaign_values.get("TaskForceModeIncludesTaskForce", "").casefold() != "false":
             report.error(f"{mission_path.name}: submarine-only mission must set TaskForceModeIncludesTaskForce=False")
         if campaign_values.get("TaskForceModeIncludesAirwing", "").casefold() != "false":
@@ -1161,6 +1175,8 @@ def check_deployment_assignment(
             report.error(f"{mission_path.name}: submarine-only mission must set TaskForceModeIncludesSubmarine=True")
         if campaign_values.get("TaskForceModeAirTaskingAvailable") or campaign_values.get("TaskForceModeAirbaseSection"):
             report.error(f"{mission_path.name}: submarine-only mission must not configure airbase prep or air tasking")
+        if sections.get(anchor_name, {}).get("TaskForceModePlaceholderUnit", "").casefold() != "true":
+            report.error(f"{mission_path.name} [{anchor_name}]: generated submarine-only mission must set TaskForceModePlaceholderUnit=True")
     zone = sections.get(zone_name, {})
     if zone_name not in sections.get("Zones", {}).values():
         report.error(f"{mission_path.name}: deployment zone is not registered")
@@ -2063,18 +2079,46 @@ def check_waypoint_commands_and_heading(
     report: Report,
 ) -> None:
     raw_waypoints = values.get("Waypoints", "").strip()
+    seen_sensor_tokens: set[str] = set()
     if raw_waypoints:
         for chunk in raw_waypoints.split("|"):
             if chunk.strip() == "Loop" or "/" not in chunk:
                 continue
             for cmd in chunk.split("/")[1:]:
                 parts = [item.strip() for item in cmd.split(",") if item.strip()]
+                if parts and parts[0] == "SetTelegraph" and len(parts) == 2 and parts[1] in {"1", "2", "3", "4", "5"}:
+                    continue
                 if not parts or parts[0] != "SetSensors" or len(parts) < 2 or any(
                     token not in VALID_SET_SENSORS_TOKENS for token in parts[1:]
                 ):
                     report.error(
                         f"{mission_path.name} [{section_name}]: invalid waypoint command {cmd!r}"
                     )
+                else:
+                    seen_sensor_tokens.update(parts[1:])
+    if is_submarine_only_mission(mission_path) and re.fullmatch(r"Taskforce2Vessel\d+", section_name):
+        if "Sonar_On" not in seen_sensor_tokens or "Sonar_Off" not in seen_sensor_tokens:
+            report.error(
+                f"{mission_path.name} [{section_name}]: submarine-only hostile vessel must cycle Sonar_On and Sonar_Off"
+            )
+        if values.get("Type", "") in TOWED_SONAR_SURFACE_TYPES:
+            if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: towed-array hostile vessel must cycle Towed_On and Towed_Off"
+                )
+    if is_submarine_only_mission(mission_path) and re.fullmatch(r"Taskforce2Submarine\d+", section_name):
+        if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+            report.error(
+                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle Towed_On and Towed_Off"
+            )
+        if "SurfaceSearch_On" not in seen_sensor_tokens or "SurfaceSearch_Off" not in seen_sensor_tokens:
+            report.error(
+                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle SurfaceSearch_On and SurfaceSearch_Off"
+            )
+        if "Sonar_On" not in seen_sensor_tokens or "Sonar_Off" not in seen_sensor_tokens:
+            report.error(
+                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle Sonar_On and Sonar_Off"
+            )
     start_pts = nm_positions(values.get("RelativePositionInNM", ""))
     wp_pts = nm_positions(raw_waypoints)
     heading = as_float(values.get("Heading"))
@@ -2753,7 +2797,7 @@ def check_roster(
     expected_aircraft_counts = {
         1: {"pla_j-7c": 4, "plaaf_kj100a": 1},
         2: {"pla_j-7c": 6, "plaaf_kj100a": 1},
-        3: {"plan_sh-5": 1},
+        3: {},
         4: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_kj100a": 1},
         5: {"pla_j-7c": 4, "plaaf_kj100a": 1},
         6: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_kj100a": 1},
@@ -2764,7 +2808,7 @@ def check_roster(
     }
     expected_helicopter_counts = {
         3: {"wp_ka-27": 1},
-        7: {"wp_ka-27": 1, "plan_ka-28": 1},
+        7: {"wp_ka-27": 1},
     }
     for number, _, _ in mission_entries:
         sections = mission_sections.get(number, {})
@@ -2829,8 +2873,14 @@ def main() -> int:
         if number == 1:
             if values.get("Parents"):
                 report.error("[Mission1]: first mission must not have a parent")
-        elif values.get("Parents") != str(number - 1):
-            report.error(f"[{section_name}]: expected Parents={number - 1}")
+        else:
+            expected_parent = (
+                str(number - 2)
+                if (number - 1) in SUBMARINE_ONLY_MISSIONS
+                else str(number - 1)
+            )
+            if values.get("Parents") != expected_parent:
+                report.error(f"[{section_name}]: expected Parents={expected_parent}")
         if number == 10 and values.get("TaskForceModeFinalMission", "").casefold() != "true":
             report.error("[Mission10]: final mission flag is missing")
         if number != 10 and values.get("TaskForceModeFinalMission", "").casefold() == "true":

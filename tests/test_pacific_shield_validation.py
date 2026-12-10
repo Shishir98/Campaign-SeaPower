@@ -178,9 +178,14 @@ class CampaignValidationTests(unittest.TestCase):
                     campaign.Report(),
                 )[f"Mission{int(path.name[:2])}"]
                 first_group = next(
-                    value for key, value in group_data.items()
-                    if re.fullmatch(r"Group\d+", key) and len(value.split("|", 2)[2].split(",")) >= 2
+                    (
+                        value for key, value in group_data.items()
+                        if re.fullmatch(r"Group\d+", key) and len(value.split("|", 2)[2].split(",")) >= 2
+                    ),
+                    None,
                 )
+                if first_group is None:
+                    continue
                 member = first_group.split("|", 2)[2].split(",")[0]
                 modified[member]["RelativePositionInNM"] = f"{east + 1000},0,{north + 1000}"
                 report = campaign.Report()
@@ -206,7 +211,7 @@ class CampaignValidationTests(unittest.TestCase):
                 if number in campaign.SUBMARINE_ONLY_MISSIONS:
                     self.assertRegex(
                         text,
-                        r"destroy all (three|four) hostile surface ships and (the Kilo submarine|both hostile submarines)",
+                        r"destroy (both|all three) hostile surface ships and (the Kilo submarine|both hostile submarines)",
                     )
                 elif number in (9, 10):
                     self.assertRegex(
@@ -467,7 +472,7 @@ class CampaignValidationTests(unittest.TestCase):
         expected_loadouts = {
             1: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             2: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("plaaf_kj100a", "Recon"): 1}),
-            3: Counter({("plan_sh-5", "ASW"): 1}),
+            3: Counter(),
             4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
             5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
@@ -744,35 +749,64 @@ class CampaignValidationTests(unittest.TestCase):
     def test_submarine_only_missions_enforce_asw_biologics_and_clearance(self):
         inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
         camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
-        for number, fname, expected_subs, expected_whales in (
-            (3, "03 Quiet Water.ini", 1, 4),
-            (7, "07 Northern Intercept.ini", 2, 6),
+        self.assertEqual(camp["Mission3"]["Parents"], "2")
+        self.assertEqual(camp["Mission4"]["Parents"], "2")
+        self.assertEqual(camp["Mission7"]["Parents"], "6")
+        self.assertEqual(camp["Mission8"]["Parents"], "6")
+        for number, fname, expected_vessels, expected_subs, expected_whales in (
+            (3, "03 Quiet Water.ini", 2, 1, 4),
+            (7, "07 Northern Intercept.ini", 3, 2, 6),
         ):
             path = MISSIONS / fname
             sections = campaign.parse_ini(path, campaign.Report())
             with self.subTest(mission=number):
                 self.assertEqual(int(sections["Mission"]["NumberOfTaskforce1Vessels"]), 0)
                 self.assertEqual(int(sections["Mission"]["NumberOfTaskforce1Submarines"]), 1)
+                self.assertEqual(int(sections["Mission"]["NumberOfTaskforce2Vessels"]), expected_vessels)
                 self.assertEqual(int(sections["Mission"]["NumberOfTaskforce2Submarines"]), expected_subs)
                 self.assertEqual(int(sections["Mission"]["NumberOfNeutralBiologics"]), expected_whales)
+                self.assertEqual(sections["Taskforce1Submarine1"].get("TaskForceModePlaceholderUnit"), "True")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeMissionGenerationType"], "Generated")
+                self.assertEqual(camp[f"Mission{number}"]["MinVessels"], "0")
+                self.assertEqual(camp[f"Mission{number}"]["MaxVessels"], "0")
+                self.assertEqual(camp[f"Mission{number}"]["MinSubmarines"], "1")
+                self.assertGreaterEqual(int(camp[f"Mission{number}"]["MaxSubmarines"]), 2)
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeEnableTaskForceBuilder"], "True")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeDeploymentOptions"], "True")
                 self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesTaskForce"], "False")
                 self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesAirwing"], "False")
                 self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesSubmarine"], "True")
 
                 # Reject non-ASW enemy aircraft in a submarine-only mission
                 bad_air = deepcopy(sections)
-                bad_air["Taskforce2Aircraft1"]["Type"] = "pla_j-7c"
+                bad_air["Taskforce2Helicopter1"]["Type"] = "pla_j-7c"
                 air_report = campaign.Report()
                 campaign.check_air_operations(path, bad_air, None, air_report)
                 self.assertTrue(any("must be ASW-only" in e for e in air_report.errors))
 
-                # Reject hostile surface ship closer than 35 NM to Zone_SubmarineDeployment
+                # Reject hostile surface ship closer than 18 NM to Zone_SubmarineDeployment (30 NM from anchor)
                 bad_clearance = deepcopy(sections)
                 anchor_pos = bad_clearance["Taskforce1Submarine1"]["RelativePositionInNM"]
                 bad_clearance["Taskforce2Vessel1"]["RelativePositionInNM"] = anchor_pos.replace("shallow", "0")
                 clr_report = campaign.Report()
                 campaign.check_deployment_clearance(path, bad_clearance, inventory, ROOT, clr_report)
-                self.assertTrue(any("requires at least 35.0 NM" in e for e in clr_report.errors))
+                self.assertTrue(any("requires at least 18.0 NM" in e for e in clr_report.errors))
+
+                # Reject submarine-only hostile vessel that fails to cycle Sonar_On/Sonar_Off
+                bad_asw = deepcopy(sections["Taskforce2Vessel1"])
+                bad_asw["Waypoints"] = "20.00,0,-30.00/SetTelegraph,2/SetSensors,Sonar_On"
+                asw_report = campaign.Report()
+                campaign.check_waypoint_commands_and_heading(path, "Taskforce2Vessel1", bad_asw, asw_report)
+                self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in asw_report.errors))
+
+                # Reject submarine-only hostile submarine that fails to cycle Towed + Radar + Sonar
+                bad_sub = deepcopy(sections["Taskforce2Submarine1"])
+                bad_sub["Waypoints"] = "20.00,shallow,-30.00|Loop"
+                sub_report = campaign.Report()
+                campaign.check_waypoint_commands_and_heading(path, "Taskforce2Submarine1", bad_sub, sub_report)
+                self.assertTrue(any("must cycle Towed_On and Towed_Off" in e for e in sub_report.errors))
+                self.assertTrue(any("must cycle SurfaceSearch_On and SurfaceSearch_Off" in e for e in sub_report.errors))
+                self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in sub_report.errors))
 
 
 if __name__ == "__main__":
