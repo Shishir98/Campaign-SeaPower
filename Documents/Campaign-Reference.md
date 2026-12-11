@@ -211,25 +211,23 @@ The Virginia's date-based ammunition aliases map the 2005-era default to MK48-6 
 
 | Unit / selected variants | Weapon | Type / role | Ammunition ID | Range / NM |
 |---|---|---|---|---|
-| `plan_ssn_han` / V1,3 | Yu-3 | Torpedo | `plan_yu-3` | 8.5 max launch |
-| `plan_ssn_han` / V1,3 | Yu-4 | Torpedo | `plan_yu-4` | 8.1 max launch |
-| `wp_ss_kilo` / V2,6,7 | 53-65K / TEST-71 / SET-65 | Torpedo (`original`, 1981–2016) | Base-game submarine torpedoes | `[FILE]` 2005-in-range variants used in Missions 3 and 7 |
-| `wp_ssn_victor3_imp` / V2 | 53-65K / TEST-71 / SS-N-15 / SS-N-16 | Torpedo / ASW missile (`original`, 1988–2013) | Base-game SSN weapons | `[FILE]` 2005-in-range variant used in Mission 7 |
+| `plan_ssn_han` / V1,3,4,5 | Yu-3 | Torpedo (no towed array; `SQZ-3` bow sonar, `LJQ-358G` radar) | `plan_yu-3` | 8.5 max launch (Missions 2, 4, 6, 8, 9, 10) |
+| `plan_ssn_han` / V1,3,4,5 | Yu-4 | Torpedo | `plan_yu-4` | 8.1 max launch |
+| `wp_ss_kilo` / V2,3,6,7,10 | 53-65K / TEST-71 / SET-65 | Diesel-electric SSK (`original`, 1981–2016; no towed array; `MGK-400` bow sonar, stealth Telegraph 1–2) | Base-game submarine torpedoes | `[FILE]` 2005-in-range variants used in Missions 3, 5, 7, 8, and 10 |
+| `wp_ssn_victor3_imp` / V1,2,4 | 53-65K / TEST-71 / SS-N-15 / SS-N-16 | Nuclear SSN (`original`, 1988–2013; towed array `MGK-500_TA`, `MinDeploySpeed=5.0 kt`) | Base-game SSN weapons | `[FILE]` 2005-in-range variants used in Missions 7, 9, and 10 |
 
-### Hostile ASW aircraft & helicopters (Missions 3 and 7)
+### Hostile ASW aircraft & helicopters (Missions 2–10)
 
 | Unit / squadron | Provider | Loadout | Key ASW stores / role |
 |---|---|---|---|
-| `plan_sh-5` / `Squadron1` | `original` (1986+) | `ASW` | `plan_skf-1` passive sonobuoys, `plan_skf-2` active sonobuoys, `it_a-244s_air` torpedoes |
-| `wp_il-38` / `Squadron1` | `original` (1969+) | `ASW` | `wp_rgb-1` passive sonobuoys, `wp_rgb-3` active sonobuoys, `wp_at-2` torpedoes |
-| `wp_tu-142m` / `Squadron1` | `original` (1975+) | `ASW` | `wp_rgb-1` passive sonobuoys, long-range ASW patrol |
-| `wp_ka-27` / `Squadron1` | `original` (1977+) | `ASW` | `wp_rgb-nm1` sonobuoys, `wp_umgt-1` torpedoes (`HomeBase` Udaloy) |
-| `plan_ka-28` / `Squadron1` | `3775128499` (1997+) | `ASW` | Shipborne PLAN ASW helicopter (`HomeBase` Type 052B) |
-| `plan_z-9c` / `Squadron1` | `3775128499` (1987+) | `ASWKiller` | Shipborne PLAN ASW helicopter (`HomeBase` Type 053H3, Mission 7) |
+| `wp_tu-142m` / `Squadron1` | `original` (1975+) | `ASW` | `wp_rgb-1` passive sonobuoys, long-range ASW patrol (Mission 7) |
+| `wp_ka-27` / `Squadron1` | `original` (1977+) | `ASW` | `wp_rgb-nm1` sonobuoys, `wp_umgt-1` torpedoes (`HomeBase` Udaloy, Missions 3–10) |
+| `plan_ka-28` / `Squadron1` | `3775128499` (1997+) | `ASW` | `wp_rgb-nm1` sonobuoys, `plan_yu-7_air` torpedoes (`HomeBase` Type 052B, Missions 2, 4–6, 8–10) |
+| `plan_z-9c` / `Squadron1` | `3775128499` (1987+) | `ASWKiller` | `plan_yu-7_air` torpedoes (no sonobuoys carried; `HomeBase` Type 054, Mission 10) |
 
-### Neutral underwater life (Missions 3 and 7)
+### Neutral underwater life (All 10 Missions)
 
-- `[FILE]` `bio_fin_whale`, `bio_humpback_whale`, and `bio_blue_whale` (`original/biologic/`, `DetectedAs=Submarine`, `AutomateRoute=True`) are placed as `NeutralBiologic*` entries in Mission 3 (4 whales) and Mission 7 (6 whales) to create realistic passive-sonar clutter.
+- `[FILE]` `bio_fin_whale`, `bio_humpback_whale`, and `bio_blue_whale` (`original/biologic/`, `DetectedAs=Submarine`, `AutomateRoute=True`) are placed as `NeutralBiologic*` entries across all ten missions (3 in M1–M2, 4 in M3–M6, 6 in M7, 5 in M8–M9, 6 in M10) in verified deep water (`<= -20 m`) to create realistic passive-sonar clutter.
 
 The data is drawn from `WeaponSystem` and referenced magazine sections in selected unit definitions, then the associated ammunition `.ini` files in the installed base game and Workshop packages. Source/provider index: `campaigns/pacific-shield/player_task_force_roster.ini`, `campaigns/pacific-shield/enemy_theater_roster.ini` and `../Unit-Inventory.csv`.
 
@@ -300,8 +298,8 @@ The authoritative authored roster and price overrides are in `campaigns/pacific-
 | Coastal radar | Cross Slot is a configured surface-search radar with 80 km maximum range. | Runtime detection, contact quality, data sharing and cueing. |
 | Coastal missile | `wp_asc_rubezh` proxy has `Plank_Shave` search radar (140 km) and `wp_ss-n-2c` (50 nm max launch, 10 nm IR seeker). | Runtime ESM detection, target acquisition, launch and effectiveness. |
 | Air defence | Missions 4, 6, 7, 9 and 10 use SA-2 as an HQ-2 proxy; Missions 2-4, 6, 7, 9 and 10 use SA-8 (`Pop_Group_Search`, 5.4 nm `wp_sa-8`) as a SHORAD point-defence proxy. | Faction override, ESM detection, radar/SAM acquisition and firing, terrain, and damage/destruction. |
-| Objectives and defeat | Mission INIs require every hostile surface ship, plus the Han submarine in Missions 3, 9 and 10; escort/arrival and task-force-loss conditions apply where authored. | Trigger behavior, player attribution, debriefs, retries and reward/progression persistence. |
-| Map overlays and zones | Campaign maps show the operating area, surface deployment zone, essential objective markers and one broad estimated enemy surface-activity oval; briefing maps add the 1,000 nm submarine deployment zone and point-only friendly airbase/facility references (tactical sensor/weapon range rings are omitted). | Rendering, placement UI restrictions and whether any graphic corresponds to an engine-enforced zone. Graphics are not gameplay logic. |
+| Objectives and defeat | Mission INIs require every hostile surface ship and every hostile submarine (Missions 2–10); escort/arrival and task-force-loss conditions apply where authored. | Trigger behavior, player attribution, debriefs, retries and reward/progression persistence. |
+| Map overlays and zones | Both campaign and briefing maps show the operating area, `Zone_Deployment` (`AllowedUnitTypes=Vessel,Submarine,Helicopter,Aircraft,Land`), the forward tactical `28–32 nm` `Zone_SubmarineDeployment` (`Sub Patrol Box`, `24×24 nm` in Missions 3 and 7), essential objective markers, one broad estimated enemy surface-activity oval, and hostile `UnitIcon` markers for submarines (`?`) and ASW helicopters (`ASW Helo (?)`) in Missions 2–10; briefing maps add point-only friendly airbase/facility references (tactical sensor/weapon range rings are omitted). | Rendering, placement UI restrictions and whether any graphic corresponds to an engine-enforced zone. Graphics are not gameplay logic. |
 | Balance/economy | Easy, Moderate and Difficult point, cap, airwing and repair settings plus fixed mission rewards are configured. | Effective Builder pricing, stores, repairs/rearm, affordability, balance and campaign completion. |
 
 Static inspection cannot establish runtime behavior. The current static validator passes with no errors across both the 0.05-degree low-resolution raster and the 0.5-NM high-resolution `.lz4` terrain tiles; remaining warnings identify inventory/evidence gaps. Runtime behavior is not established; see [Tasks.md](Tasks.md).

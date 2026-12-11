@@ -115,7 +115,8 @@ MIN_HOSTILE_SURFACE_CLEARANCE_NM = 45.0
 MIN_HOSTILE_SURFACE_ANCHOR_DISTANCE_NM = 85.0
 MIN_HOSTILE_LAND_CLEARANCE_NM = 100.0
 SUBMARINE_CLEARANCE_NM = (40.0, 60.0)
-MIN_SUBMARINE_DEPLOYMENT_ZONE_NM = 1000.0
+SUBMARINE_PATROL_BOX_SIDE_NM = (24.0, 60.0)
+MIN_SUBMARINE_PATROL_BOX_HOSTILE_CLEARANCE_NM = 18.0
 AWACS_DEPLOYMENT_CLEARANCE_NM = (95.0, 185.0)
 SHIP_FIRE_CONTROL_MAST_FT = 75.0
 AWACS_HOST_UMBRELLA_NM: dict[str, float] = {
@@ -172,7 +173,32 @@ SUBMARINE_ONLY_ECHELON_BANDS_NM = {
 TOWED_SONAR_SURFACE_TYPES = {
     "wp_bpk_udaloy",
     "plan_type_052b_2004",
+    "plan_type_054_p1",
+    "wp_rkr_slava",
 }
+TOWED_SONAR_SUBMARINE_TYPES = {
+    "wp_ssn_victor3_imp",
+}
+HELICOPTER_CAPABLE_SURFACE_TYPES = {
+    "wp_bpk_udaloy",
+    "plan_type_052b_2004",
+    "plan_type_054_p1",
+    "plan_type_053h3_p1",
+    "wp_em_sovremenny",
+    "wp_rkr_slava",
+}
+HELO_VALID_ASW_LOADOUTS = {
+    "wp_ka-27": {"ASW"},
+    "plan_ka-28": {"ASW"},
+    "plan_z-9c": {"ASWKiller", "ASWHunter"},
+}
+HELO_SONOBUOY_AMMO = {
+    "wp_ka-27": {"wp_rgb-nm1"},
+    "plan_ka-28": {"wp_rgb-nm1"},
+    "plan_z-9c": set(),
+}
+MIN_SUBMARINE_WAYPOINT_CLEARANCE_NM = 30.0
+MIN_SURFACE_HELO_CLEARANCE_NM = 30.0
 ASW_AIRCRAFT_TYPES = {
     "plan_sh-5",
     "wp_il-38",
@@ -678,6 +704,9 @@ def check_map_display_policy(
     forbidden_prefixes = (
         "MapSymbol_Estimated", "MapSymbol_AWACSEscortArea", "MapSymbol_AirApproach"
     )
+    language = sections.get("Language_en", {})
+    sub_symbols: list[str] = []
+    helo_symbols: list[str] = []
     for name in sorted(declared):
         if name.startswith(forbidden_prefixes):
             report.error(f"{path.name}: tactical overlay {name} must not be shown on either map")
@@ -686,6 +715,36 @@ def check_map_display_policy(
         visibility = {item.strip() for item in symbol.get("VisibleIn", "").split(",") if item.strip()}
         if name in {"MapSymbol_OperatingArea", "MapSymbol_ContactArea"} or name.endswith("Destination"):
             expected_visibility = {"CampaignMap", "BriefingMap"}
+        elif re.fullmatch(r"MapSymbol_Submarine\d+", name):
+            expected_visibility = {"CampaignMap", "BriefingMap"}
+            sub_symbols.append(name)
+            if (
+                symbol.get("Kind") != "UnitIcon"
+                or symbol.get("Side") != "Hostile"
+                or symbol.get("Color") != "Red"
+                or symbol.get("Domain") != "Submarine"
+            ):
+                report.error(
+                    f"{path.name} [{name}]: hostile submarine map symbol must be a Red Hostile Submarine UnitIcon"
+                )
+            sym_label_key = symbol.get("LabelKey", "")
+            if not sym_label_key or not language.get(f"{sym_label_key}_en", "").strip():
+                report.error(f"{path.name} [{name}]: missing localized label for submarine map symbol")
+        elif re.fullmatch(r"MapSymbol_Helicopter\d+", name):
+            expected_visibility = {"CampaignMap", "BriefingMap"}
+            helo_symbols.append(name)
+            if (
+                symbol.get("Kind") != "UnitIcon"
+                or symbol.get("Side") != "Hostile"
+                or symbol.get("Color") != "Red"
+                or symbol.get("Domain") != "Helicopter"
+            ):
+                report.error(
+                    f"{path.name} [{name}]: hostile helicopter map symbol must be a Red Hostile Helicopter UnitIcon"
+                )
+            sym_label_key = symbol.get("LabelKey", "")
+            if not sym_label_key or not language.get(f"{sym_label_key}_en", "").strip():
+                report.error(f"{path.name} [{name}]: missing localized label for helicopter map symbol")
         elif name in {"MapSymbol_Airbase", "MapSymbol_Facility"}:
             expected_visibility = {"BriefingMap"}
         else:
@@ -694,7 +753,19 @@ def check_map_display_policy(
         if visibility != expected_visibility:
             report.error(f"{path.name} [{name}]: expected visibility {','.join(sorted(expected_visibility))}")
 
-    language = sections.get("Language_en", {})
+    hostile_sub_count = sum(1 for key in sections if re.fullmatch(r"Taskforce2Submarine\d+", key))
+    hostile_helo_count = sum(1 for key in sections if re.fullmatch(r"Taskforce2Helicopter\d+", key))
+    if len(sub_symbols) != hostile_sub_count:
+        report.error(
+            f"{path.name}: expected {hostile_sub_count} MapSymbol_Submarine* icon(s) matching "
+            f"hostile submarines, found {len(sub_symbols)}"
+        )
+    if len(helo_symbols) != hostile_helo_count:
+        report.error(
+            f"{path.name}: expected {hostile_helo_count} MapSymbol_Helicopter* icon(s) matching "
+            f"hostile helicopters, found {len(helo_symbols)}"
+        )
+
     contact = sections.get("MapSymbol_ContactArea", {})
     label_key = contact.get("LabelKey", "")
     label = language.get(f"{label_key}_en", "")
@@ -725,9 +796,11 @@ def check_map_display_policy(
             report.error(f"{path.name} [Zone_Deployment]: surface deployment zone must appear on both maps")
         submarine_zone = sections.get("Zone_SubmarineDeployment", {})
         if {item.strip() for item in submarine_zone.get("VisibleIn", "").split(",") if item.strip()} != {
-            "BriefingMap"
+            "CampaignMap", "BriefingMap"
         }:
-            report.error(f"{path.name} [Zone_SubmarineDeployment]: submarine zone must appear only on the briefing map")
+            report.error(
+                f"{path.name} [Zone_SubmarineDeployment]: tactical submarine patrol box must appear on both maps"
+            )
 
     point = contact.get("GeoPoint", "").split(",")
     env = sections.get("Environment", {})
@@ -1236,9 +1309,9 @@ def check_submarine_deployment_zone(
         value.strip()
         for value in sections.get("Zone_Deployment", {}).get("AllowedUnitTypes", "").split(",")
     }
-    if "Vessel" not in surface_zone_types or "Submarine" in surface_zone_types:
+    if "Vessel" not in surface_zone_types or "Submarine" not in surface_zone_types:
         report.error(
-            f"{mission_path.name}: surface deployment zone must allow vessels without submarines"
+            f"{mission_path.name}: surface deployment zone must allow both vessels and submarines"
         )
 
     environment = sections.get("Environment", {})
@@ -1252,13 +1325,12 @@ def check_submarine_deployment_zone(
     if None in (map_lat, map_lon, zone_lat, zone_lon, width, height):
         report.error(f"{mission_path.name}: invalid submarine deployment geometry")
         return
-    if width < MIN_SUBMARINE_DEPLOYMENT_ZONE_NM or height < MIN_SUBMARINE_DEPLOYMENT_ZONE_NM:
+    min_side, max_side = SUBMARINE_PATROL_BOX_SIDE_NM
+    if not (min_side <= width <= max_side and min_side <= height <= max_side):
         report.error(
-            f"{mission_path.name}: submarine deployment zone must be at least "
-            f"{MIN_SUBMARINE_DEPLOYMENT_ZONE_NM:.0f} NM per side"
+            f"{mission_path.name}: tactical submarine patrol box must be "
+            f"{min_side:.0f}-{max_side:.0f} NM per side (found {width:.0f}x{height:.0f} NM)"
         )
-    if distance_nm(map_lat, map_lon, zone_lat, zone_lon) > 0.1:
-        report.error(f"{mission_path.name}: submarine deployment zone must be centered on the map")
 
 
 def required_destroyed_targets_in_victory_chain(
@@ -1440,11 +1512,12 @@ def check_deployment_clearance(
                     f"requires at least {min_surface:.1f} NM"
                 )
         elif re.fullmatch(r"Taskforce2(?:Aircraft|Helicopter)\d+", target_name):
-            if clearance < SUBMARINE_ONLY_MIN_HOSTILE_CLEARANCE_NM:
+            min_air = SUBMARINE_ONLY_MIN_HOSTILE_CLEARANCE_NM if sub_only else MIN_SURFACE_HELO_CLEARANCE_NM
+            if clearance < min_air:
                 report.error(
                     f"{mission_path.name}: deployment zone has only {clearance:.1f} NM "
                     f"minimum clearance from active ASW air [{target_name}]; "
-                    f"requires at least {SUBMARINE_ONLY_MIN_HOSTILE_CLEARANCE_NM:.1f} NM"
+                    f"requires at least {min_air:.1f} NM"
                 )
         else:
             min_land = SUBMARINE_ONLY_MIN_LAND_CLEARANCE_NM if sub_only else MIN_HOSTILE_LAND_CLEARANCE_NM
@@ -1469,7 +1542,28 @@ def check_deployment_clearance(
             latitude = map_lat + north / 60
             longitude = map_lon + east / map_longitude_scale
             check_target(section_name, latitude, longitude)
-        elif sub_only and re.fullmatch(r"Taskforce2(?:Aircraft|Helicopter)\d+", section_name):
+            if section_name.startswith("Taskforce2Submarine"):
+                min_wp_clr = 0.1 if sub_only else MIN_SUBMARINE_WAYPOINT_CLEARANCE_NM
+                for idx, (wp_east, wp_north) in enumerate(
+                    nm_positions(values.get("Waypoints", "")), start=1
+                ):
+                    wp_clr = minimum_distance_to_deployment_zone_nm(
+                        zone_lat,
+                        zone_lon,
+                        width,
+                        height,
+                        map_lat + wp_north / 60,
+                        map_lon + wp_east / map_longitude_scale,
+                    )
+                    if wp_clr is None or wp_clr < min_wp_clr:
+                        report.error(
+                            f"{mission_path.name} [{section_name}]: submarine patrol waypoint {idx} "
+                            f"clearance is {0.0 if wp_clr is None else wp_clr:.1f} NM; "
+                            f"must remain clear of deployment zone (minimum {min_wp_clr:.1f} NM)"
+                        )
+        elif re.fullmatch(r"Taskforce2Helicopter\d+", section_name) or (
+            sub_only and re.fullmatch(r"Taskforce2Aircraft\d+", section_name)
+        ):
             if values.get("Disabled", "").casefold() == "true":
                 continue
             positions = nm_positions(values.get("RelativePositionInNM", ""))
@@ -1510,6 +1604,34 @@ def check_deployment_clearance(
                     f"verifiably beyond its configured {max_range:.1f} NM maximum weapon range "
                     f"(nearest-edge clearance lower bound {clearance:.1f} NM)"
                 )
+
+    if not sub_only and "Zone_SubmarineDeployment" in sections:
+        sub_zone = sections.get("Zone_SubmarineDeployment", {})
+        spoint = sub_zone.get("GeoPoint", "").split(",")
+        sz_lat = as_float(spoint[0]) if len(spoint) >= 2 else None
+        sz_lon = as_float(spoint[1]) if len(spoint) >= 2 else None
+        sz_w = as_float(sub_zone.get("WidthNm"))
+        sz_h = as_float(sub_zone.get("HeightNm"))
+        if None not in (sz_lat, sz_lon, sz_w, sz_h) and sz_w > 0 and sz_h > 0:
+            for section_name, values in sections.items():
+                if not re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", section_name):
+                    continue
+                positions = nm_positions(values.get("RelativePositionInNM", ""))
+                if not positions:
+                    continue
+                east, north = positions[0]
+                latitude = map_lat + north / 60
+                longitude = map_lon + east / map_longitude_scale
+                sub_box_clr = minimum_distance_to_deployment_zone_nm(
+                    sz_lat, sz_lon, sz_w, sz_h, latitude, longitude
+                )
+                if sub_box_clr is None or sub_box_clr < MIN_SUBMARINE_PATROL_BOX_HOSTILE_CLEARANCE_NM:
+                    report.error(
+                        f"{mission_path.name} [Zone_SubmarineDeployment]: forward submarine patrol box "
+                        f"has only {0.0 if sub_box_clr is None else sub_box_clr:.1f} NM clearance from "
+                        f"initial hostile [{section_name}]; requires at least "
+                        f"{MIN_SUBMARINE_PATROL_BOX_HOSTILE_CLEARANCE_NM:.1f} NM"
+                    )
 
 
 def check_surface_deployment_bands(
@@ -1667,6 +1789,16 @@ def check_soviet_required_kills(
     inventory: dict[tuple[str, str], list[dict[str, str]]],
     report: Report,
 ) -> None:
+    if mission_number < 3:
+        for section_name, values in sections.items():
+            if re.fullmatch(r"Taskforce2(?:Vessel|Submarine|Helicopter)\d+", section_name):
+                unit_type = values.get("Type", "")
+                if values.get("Nation", "").casefold() == "soviet" or unit_type.startswith("wp_"):
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: Soviet unit {unit_type!r} "
+                        "must not appear before Mission 3"
+                    )
+        return
     if not 3 <= mission_number <= 10:
         return
     soviet_ships = {
@@ -1675,13 +1807,19 @@ def check_soviet_required_kills(
         if re.fullmatch(r"Taskforce2Vessel\d+", name)
         and values.get("Nation", "").casefold() == "soviet"
     }
+    soviet_subs = {
+        name: values
+        for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2Submarine\d+", name)
+        and values.get("Nation", "").casefold() == "soviet"
+    }
     min_soviet = 1 if is_submarine_only_mission(mission_path) else 2
     if not min_soviet <= len(soviet_ships) <= 3:
         report.error(
             f"{mission_path.name}: expected {min_soviet}-3 Soviet-aligned hostile ships, "
             f"found {len(soviet_ships)}"
         )
-    for section_name, values in soviet_ships.items():
+    for section_name, values in {**soviet_ships, **soviet_subs}.items():
         unit_id = values.get("Type", "")
         reference = values.get("VariantReference", "")
         matches = inventory.get((unit_id, reference), [])
@@ -1704,10 +1842,10 @@ def check_soviet_required_kills(
             )
 
     required_targets = required_destroyed_targets_in_victory_chain(sections)
-    for section_name in sorted(soviet_ships):
+    for section_name in sorted({*soviet_ships, *soviet_subs}):
         if section_name not in required_targets:
             report.error(
-                f"{mission_path.name} [{section_name}]: Soviet hostile ship is not "
+                f"{mission_path.name} [{section_name}]: Soviet hostile unit is not "
                 "guaranteed as a required UnitDestroyed target in the player victory chain"
             )
 
@@ -1773,6 +1911,87 @@ def check_air_operations(
         report.error(f"{mission_path.name}: invalid air operations geometry")
         return
 
+    def check_enemy_helicopters() -> None:
+        helicopters = [
+            (name, values) for name, values in sections.items()
+            if re.fullmatch(r"Taskforce2Helicopter\d+", name)
+        ]
+        for name, values in helicopters:
+            unit_type = values.get("Type", "").strip()
+            loadout = values.get("LoadoutVariant", "").strip()
+            valid_loadouts = HELO_VALID_ASW_LOADOUTS.get(unit_type)
+            if valid_loadouts is None:
+                report.error(
+                    f"{mission_path.name} [{name}]: hostile helicopter must be a verified ASW helicopter; found {unit_type!r}"
+                )
+            elif loadout not in valid_loadouts:
+                report.error(
+                    f"{mission_path.name} [{name}]: {unit_type} ASW loadout {loadout!r} is invalid; expected one of {sorted(valid_loadouts)}"
+                )
+            home = values.get("HomeBase", "").strip()
+            if not home or home not in sections or not re.fullmatch(r"Taskforce2Vessel\d+", home):
+                report.error(
+                    f"{mission_path.name} [{name}]: shipborne ASW helicopter must reference a valid hostile vessel HomeBase"
+                )
+            else:
+                home_type = sections[home].get("Type", "").strip()
+                if home_type not in HELICOPTER_CAPABLE_SURFACE_TYPES:
+                    report.error(
+                        f"{mission_path.name} [{name}]: HomeBase [{home}] ({home_type}) does not have a FlightDeck"
+                    )
+            raw_wp = values.get("Waypoints", "").strip()
+            if not raw_wp.endswith("|Loop"):
+                report.error(
+                    f"{mission_path.name} [{name}]: shipborne ASW helicopter must use a closed |Loop patrol"
+                )
+            allowed_buoys = HELO_SONOBUOY_AMMO.get(unit_type, set())
+            for chunk in raw_wp.split("|"):
+                if chunk.strip() == "Loop" or "/" not in chunk:
+                    continue
+                for cmd in chunk.split("/")[1:]:
+                    parts = [item.strip() for item in cmd.split(",") if item.strip()]
+                    if parts and parts[0] == "AttackAtWaypoint" and len(parts) >= 2:
+                        ammo = parts[1]
+                        if ammo not in allowed_buoys:
+                            report.error(
+                                f"{mission_path.name} [{name}]: AttackAtWaypoint ammo {ammo!r} "
+                                f"is not carried by {unit_type} ({loadout}); allowed={sorted(allowed_buoys)}"
+                            )
+            start_pts = nm_positions(values.get("RelativePositionInNM", ""))
+            wp_pts = nm_positions(raw_wp)
+            heading = as_float(values.get("Heading"))
+            if start_pts and wp_pts and heading is not None and math.dist(start_pts[0], wp_pts[0]) > 0.1:
+                expected_bearing = math.degrees(
+                    math.atan2(wp_pts[0][0] - start_pts[0][0], wp_pts[0][1] - start_pts[0][1])
+                ) % 360
+                heading_diff = abs((heading % 360 - expected_bearing + 180) % 360 - 180)
+                if heading_diff > MAX_INITIAL_HEADING_MISMATCH_DEG:
+                    report.error(
+                        f"{mission_path.name} [{name}]: helicopter initial Heading={heading:g} "
+                        f"differs from initial waypoint bearing {expected_bearing:.0f} by {heading_diff:.0f} deg"
+                    )
+            if terrain is not None:
+                all_entries = [
+                    entry for entry in
+                    (values.get("RelativePositionInNM", "") + "|" + raw_wp).split("|")
+                    if len(entry.split("/")[0].split(",")) >= 3
+                ]
+                for entry in all_entries:
+                    fields = entry.split("/")[0].split(",")
+                    east = as_float(fields[0])
+                    alt = as_float(fields[1])
+                    north = as_float(fields[2])
+                    if None in (east, alt, north):
+                        continue
+                    elevation = lowres_elevation(
+                        terrain, map_lat + north / 60, map_lon + east / longitude_scale
+                    )
+                    if elevation is None or alt < max(0, elevation) * 3.28084 + 300:
+                        report.error(
+                            f"{mission_path.name} [{name}]: helicopter patrol lacks terrain clearance"
+                        )
+                        break
+
     if sub_only:
         player_air = [
             name for name in sections
@@ -1797,13 +2016,22 @@ def check_air_operations(
                 report.error(
                     f"{mission_path.name} [{name}]: hostile ASW flight must use an ASW loadout; found {loadout!r}"
                 )
-            if name.startswith("Taskforce2Helicopter"):
-                home = values.get("HomeBase", "").strip()
-                if not home or home not in sections:
-                    report.error(
-                        f"{mission_path.name} [{name}]: shipborne ASW helicopter must reference a valid HomeBase"
-                    )
+        check_enemy_helicopters()
         return
+
+    check_enemy_helicopters()
+    has_enemy_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in sections)
+    if has_enemy_sub:
+        has_sonar_cycling_escort = any(
+            re.fullmatch(r"Taskforce2Vessel\d+", name)
+            and "Sonar_On" in values.get("Waypoints", "")
+            and "Sonar_Off" in values.get("Waypoints", "")
+            for name, values in sections.items()
+        )
+        if not has_sonar_cycling_escort:
+            report.error(
+                f"{mission_path.name}: surface mission with hostile submarines must have at least one ASW escort cycling Sonar_On/Sonar_Off"
+            )
 
     player_aircraft = [
         (name, values) for name, values in sections.items()
@@ -2079,7 +2307,12 @@ def check_waypoint_commands_and_heading(
     report: Report,
 ) -> None:
     raw_waypoints = values.get("Waypoints", "").strip()
+    unit_type = values.get("Type", "").strip()
     seen_sensor_tokens: set[str] = set()
+    seen_telegraphs: list[int] = []
+    init_telegraph = as_int(values.get("Telegraph"), -1)
+    if init_telegraph >= 0:
+        seen_telegraphs.append(init_telegraph)
     if raw_waypoints:
         for chunk in raw_waypoints.split("|"):
             if chunk.strip() == "Loop" or "/" not in chunk:
@@ -2087,6 +2320,7 @@ def check_waypoint_commands_and_heading(
             for cmd in chunk.split("/")[1:]:
                 parts = [item.strip() for item in cmd.split(",") if item.strip()]
                 if parts and parts[0] == "SetTelegraph" and len(parts) == 2 and parts[1] in {"1", "2", "3", "4", "5"}:
+                    seen_telegraphs.append(int(parts[1]))
                     continue
                 if not parts or parts[0] != "SetSensors" or len(parts) < 2 or any(
                     token not in VALID_SET_SENSORS_TOKENS for token in parts[1:]
@@ -2096,29 +2330,75 @@ def check_waypoint_commands_and_heading(
                     )
                 else:
                     seen_sensor_tokens.update(parts[1:])
-    if is_submarine_only_mission(mission_path) and re.fullmatch(r"Taskforce2Vessel\d+", section_name):
-        if "Sonar_On" not in seen_sensor_tokens or "Sonar_Off" not in seen_sensor_tokens:
-            report.error(
-                f"{mission_path.name} [{section_name}]: submarine-only hostile vessel must cycle Sonar_On and Sonar_Off"
-            )
-        if values.get("Type", "") in TOWED_SONAR_SURFACE_TYPES:
-            if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+
+    towed_deployed = values.get("TowedArrayDeployed", "").casefold() == "true"
+    has_towed_tokens = "Towed_On" in seen_sensor_tokens or "Towed_Off" in seen_sensor_tokens
+
+    if re.fullmatch(r"Taskforce2Vessel\d+", section_name):
+        if unit_type and unit_type not in TOWED_SONAR_SURFACE_TYPES:
+            if towed_deployed or has_towed_tokens:
                 report.error(
-                    f"{mission_path.name} [{section_name}]: towed-array hostile vessel must cycle Towed_On and Towed_Off"
+                    f"{mission_path.name} [{section_name}]: {unit_type} has no towed sonar array; "
+                    "must not set TowedArrayDeployed=True or use Towed_On/Towed_Off"
                 )
-    if is_submarine_only_mission(mission_path) and re.fullmatch(r"Taskforce2Submarine\d+", section_name):
-        if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+        if ("Sonar_On" in seen_sensor_tokens) != ("Sonar_Off" in seen_sensor_tokens):
             report.error(
-                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle Towed_On and Towed_Off"
+                f"{mission_path.name} [{section_name}]: hostile vessel sonar commands must cycle both Sonar_On and Sonar_Off"
+            )
+        if ("Towed_On" in seen_sensor_tokens) != ("Towed_Off" in seen_sensor_tokens):
+            report.error(
+                f"{mission_path.name} [{section_name}]: hostile vessel towed-array commands must cycle both Towed_On and Towed_Off"
+            )
+        if is_submarine_only_mission(mission_path):
+            if "Sonar_On" not in seen_sensor_tokens or "Sonar_Off" not in seen_sensor_tokens:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: submarine-only hostile vessel must cycle Sonar_On and Sonar_Off"
+                )
+            if unit_type in TOWED_SONAR_SURFACE_TYPES:
+                if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: towed-array hostile vessel must cycle Towed_On and Towed_Off"
+                    )
+
+    if re.fullmatch(r"Taskforce2Submarine\d+", section_name):
+        wp_pts_check = nm_positions(raw_waypoints)
+        if not raw_waypoints.endswith("|Loop") or len(wp_pts_check) < 3:
+            report.error(
+                f"{mission_path.name} [{section_name}]: hostile submarine must use a closed |Loop patrol with at least 3 waypoints"
             )
         if "SurfaceSearch_On" not in seen_sensor_tokens or "SurfaceSearch_Off" not in seen_sensor_tokens:
             report.error(
-                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle SurfaceSearch_On and SurfaceSearch_Off"
+                f"{mission_path.name} [{section_name}]: hostile submarine must cycle SurfaceSearch_On and SurfaceSearch_Off"
             )
         if "Sonar_On" not in seen_sensor_tokens or "Sonar_Off" not in seen_sensor_tokens:
             report.error(
-                f"{mission_path.name} [{section_name}]: submarine-only hostile submarine must cycle Sonar_On and Sonar_Off"
+                f"{mission_path.name} [{section_name}]: hostile submarine must cycle Sonar_On and Sonar_Off"
             )
+        if unit_type in TOWED_SONAR_SUBMARINE_TYPES:
+            if not towed_deployed:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: towed-array submarine {unit_type} must set TowedArrayDeployed=True"
+                )
+            if "Towed_On" not in seen_sensor_tokens or "Towed_Off" not in seen_sensor_tokens:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: towed-array submarine {unit_type} must cycle Towed_On and Towed_Off"
+                )
+            if any(t < 1 for t in seen_telegraphs):
+                report.error(
+                    f"{mission_path.name} [{section_name}]: towed-array submarine {unit_type} must maintain Telegraph >= 1 (MinDeploySpeed)"
+                )
+        elif unit_type:
+            if towed_deployed or has_towed_tokens:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: {unit_type} has no towed sonar array; "
+                    "must not set TowedArrayDeployed=True or use Towed_On/Towed_Off"
+                )
+        if unit_type == "wp_ss_kilo":
+            if init_telegraph < 1 or any(t > 2 for t in seen_telegraphs):
+                report.error(
+                    f"{mission_path.name} [{section_name}]: diesel-electric wp_ss_kilo must maintain stealth Telegraph 1-2"
+                )
+
     start_pts = nm_positions(values.get("RelativePositionInNM", ""))
     wp_pts = nm_positions(raw_waypoints)
     heading = as_float(values.get("Heading"))
@@ -2158,7 +2438,10 @@ def check_surface_terrain(
             if len(positions) < 2:
                 report.error(f"{mission_path.name} [{section_name}]: missing submarine start or route")
                 continue
-            for start, end in zip(positions, positions[1:]):
+            sub_segments = list(zip(positions, positions[1:]))
+            if values.get("Waypoints", "").strip().endswith("|Loop") and len(positions) > 2:
+                sub_segments.append((positions[-1], positions[1]))
+            for start, end in sub_segments:
                 samples = max(1, math.ceil(math.dist(start, end) * 2))
                 for step in range(samples + 1):
                     fraction = step / samples
@@ -2182,6 +2465,36 @@ def check_surface_terrain(
                                 f"high-res water shallower than 20 m ({hr_elevation})"
                             )
                             break
+        elif re.fullmatch(r"NeutralBiologic\d+", section_name):
+            bio_type = values.get("Type", "").strip()
+            if bio_type not in VALID_BIOLOGIC_TYPES:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: invalid biologic species {bio_type!r}; "
+                    f"expected one of {sorted(VALID_BIOLOGIC_TYPES)}"
+                )
+            bio_positions = nm_positions(values.get("RelativePositionInNM", ""))
+            if not bio_positions:
+                report.error(
+                    f"{mission_path.name} [{section_name}]: missing or invalid RelativePositionInNM for biologic"
+                )
+                continue
+            east, north = bio_positions[0]
+            lat = center_lat + north / 60
+            lon = center_lon + east / longitude_scale
+            if terrain is not None:
+                elevation = lowres_elevation(terrain, lat, lon)
+                if elevation is None or elevation > -20:
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: biologic position samples "
+                        f"outside terrain or water shallower than 20 m ({elevation})"
+                    )
+            if hires_terrain is not None and hires_terrain.available:
+                hr_elevation = hires_terrain.elevation(lat, lon)
+                if hr_elevation is None or hr_elevation > -20:
+                    report.error(
+                        f"{mission_path.name} [{section_name}]: biologic position samples "
+                        f"high-res water shallower than 20 m ({hr_elevation})"
+                    )
         elif re.fullmatch(r"(?:Taskforce[12]|Neutral)Vessel\d+", section_name):
             check_waypoint_commands_and_heading(mission_path, section_name, values, report)
             hostile = section_name.startswith("Taskforce2Vessel")
@@ -2380,73 +2693,84 @@ def check_surface_terrain(
                         f"{location}: land unit requires at least 1 m high-res elevation, found {hr_elevation} m"
                     )
 
-    deploy_zone_key = "Zone_SubmarineDeployment" if is_submarine_only_mission(mission_path) else "Zone_Deployment"
-    if deploy_zone_key not in sections:
-        return
-    zone = sections.get(deploy_zone_key, {})
-    point = zone.get("GeoPoint", "").split(",")
-    latitude = as_float(point[0]) if len(point) >= 2 else None
-    longitude = as_float(point[1]) if len(point) >= 2 else None
-    width = as_float(zone.get("WidthNm"))
-    height = as_float(zone.get("HeightNm"))
-    if None in (latitude, longitude, width, height) or width <= 0 or height <= 0:
-        report.error(f"{mission_path.name}: invalid deployment rectangle")
-        return
-    longitude_scale = 60 * math.cos(math.radians(latitude))
-    x_samples, z_samples = math.ceil(width), math.ceil(height)
-    shallowest_lr = None
-    shallowest_hr = None
-    min_zone_lr_shore = math.inf
-    for x in range(x_samples + 1):
-        for z in range(z_samples + 1):
-            east = width * (x / x_samples - 0.5)
-            north = height * (z / z_samples - 0.5)
-            sample_lat = latitude + north / 60
-            sample_lon = longitude + east / longitude_scale
-            if terrain is not None:
-                elevation = lowres_elevation(terrain, sample_lat, sample_lon)
-                if elevation is None:
-                    report.error(f"{mission_path.name}: deployment zone falls outside terrain raster")
-                    return
-                if shallowest_lr is None or elevation > shallowest_lr:
-                    shallowest_lr = elevation
-                min_zone_lr_shore = min(min_zone_lr_shore, lowres_land_clearance_nm(terrain, sample_lat, sample_lon))
-            if hires_terrain is not None and hires_terrain.available:
-                hr_elev = hires_terrain.elevation(sample_lat, sample_lon)
-                if hr_elev is not None and (shallowest_hr is None or hr_elev > shallowest_hr):
-                    shallowest_hr = hr_elev
-    if shallowest_lr is not None and shallowest_lr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
-        report.error(
-            f"{mission_path.name}: deployment zone has water shallower than "
-            f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_lr} m)"
-        )
-    if min_zone_lr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
-        report.error(
-            f"{mission_path.name}: deployment zone passes within {min_zone_lr_shore:.1f} NM of land; "
-            f"minimum is {MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:g} NM"
-        )
-    if hires_terrain is not None and hires_terrain.available:
-        if shallowest_hr is not None and shallowest_hr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
+    deploy_zone_keys = (
+        ("Zone_SubmarineDeployment",)
+        if is_submarine_only_mission(mission_path)
+        else ("Zone_Deployment", "Zone_SubmarineDeployment")
+    )
+    for deploy_zone_key in deploy_zone_keys:
+        if deploy_zone_key not in sections:
+            continue
+        zone = sections.get(deploy_zone_key, {})
+        point = zone.get("GeoPoint", "").split(",")
+        latitude = as_float(point[0]) if len(point) >= 2 else None
+        longitude = as_float(point[1]) if len(point) >= 2 else None
+        width = as_float(zone.get("WidthNm"))
+        height = as_float(zone.get("HeightNm"))
+        if None in (latitude, longitude, width, height) or width <= 0 or height <= 0:
+            report.error(f"{mission_path.name} [{deploy_zone_key}]: invalid deployment rectangle")
+            continue
+        longitude_scale = 60 * math.cos(math.radians(latitude))
+        x_samples, z_samples = math.ceil(width), math.ceil(height)
+        shallowest_lr = None
+        shallowest_hr = None
+        min_zone_lr_shore = math.inf
+        outside_raster = False
+        for x in range(x_samples + 1):
+            for z in range(z_samples + 1):
+                east = width * (x / x_samples - 0.5)
+                north = height * (z / z_samples - 0.5)
+                sample_lat = latitude + north / 60
+                sample_lon = longitude + east / longitude_scale
+                if terrain is not None:
+                    elevation = lowres_elevation(terrain, sample_lat, sample_lon)
+                    if elevation is None:
+                        report.error(f"{mission_path.name} [{deploy_zone_key}]: deployment zone falls outside terrain raster")
+                        outside_raster = True
+                        break
+                    if shallowest_lr is None or elevation > shallowest_lr:
+                        shallowest_lr = elevation
+                    min_zone_lr_shore = min(min_zone_lr_shore, lowres_land_clearance_nm(terrain, sample_lat, sample_lon))
+                if hires_terrain is not None and hires_terrain.available:
+                    hr_elev = hires_terrain.elevation(sample_lat, sample_lon)
+                    if hr_elev is not None and (shallowest_hr is None or hr_elev > shallowest_hr):
+                        shallowest_hr = hr_elev
+            if outside_raster:
+                break
+        if outside_raster:
+            continue
+        if shallowest_lr is not None and shallowest_lr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
             report.error(
-                f"{mission_path.name}: deployment zone has high-res water shallower than "
-                f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_hr} m)"
+                f"{mission_path.name} [{deploy_zone_key}]: deployment zone has water shallower than "
+                f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_lr} m)"
             )
-        min_zone_hr_shore = math.inf
-        for fx in (-0.5, -0.25, 0.0, 0.25, 0.5):
-            for fz in (-0.5, -0.25, 0.0, 0.25, 0.5):
-                min_zone_hr_shore = min(
-                    min_zone_hr_shore,
-                    hires_terrain.land_clearance_nm(
-                        latitude + height * fz / 60,
-                        longitude + width * fx / longitude_scale,
-                        MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM + 0.5,
-                    ),
-                )
-        if min_zone_hr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
+        if min_zone_lr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
             report.error(
-                f"{mission_path.name}: deployment zone passes within {min_zone_hr_shore:.1f} NM of high-res land; "
+                f"{mission_path.name} [{deploy_zone_key}]: deployment zone passes within {min_zone_lr_shore:.1f} NM of land; "
                 f"minimum is {MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:g} NM"
             )
+        if hires_terrain is not None and hires_terrain.available:
+            if shallowest_hr is not None and shallowest_hr > -MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:
+                report.error(
+                    f"{mission_path.name} [{deploy_zone_key}]: deployment zone has high-res water shallower than "
+                    f"{MIN_DEPLOYMENT_ZONE_WATER_DEPTH_M:g} m ({shallowest_hr} m)"
+                )
+            min_zone_hr_shore = math.inf
+            for fx in (-0.5, -0.25, 0.0, 0.25, 0.5):
+                for fz in (-0.5, -0.25, 0.0, 0.25, 0.5):
+                    min_zone_hr_shore = min(
+                        min_zone_hr_shore,
+                        hires_terrain.land_clearance_nm(
+                            latitude + height * fz / 60,
+                            longitude + width * fx / longitude_scale,
+                            MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM + 0.5,
+                        ),
+                    )
+            if min_zone_hr_shore < MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:
+                report.error(
+                    f"{mission_path.name} [{deploy_zone_key}]: deployment zone passes within {min_zone_hr_shore:.1f} NM of high-res land; "
+                    f"minimum is {MIN_DEPLOYMENT_ZONE_SHORE_CLEARANCE_NM:g} NM"
+                )
 
 
 def check_coastal_defense(
@@ -2701,17 +3025,27 @@ def check_briefing_date(
     if not contains_mission_date(campaign_description, expected):
         report.error(f"{mission_path.name}: campaign description date does not match mission date {expected}")
     mission_intro = campaign_values.get("MissionIntro_en", "").casefold()
-    has_required_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in sections)
-    if has_required_sub:
-        if is_submarine_only_mission(mission_path):
-            if "submarine kills are optional" in mission_intro or "submarine" not in mission_intro:
-                report.error(
-                    f"{mission_path.name}: campaign.ini MissionIntro_en must reflect the required submarine kills"
-                )
-        elif "submarine kills are optional" in mission_intro or "han submarine" not in mission_intro:
+    enemy_subs = [
+        values for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2Submarine\d+", name)
+    ]
+    if enemy_subs:
+        if "submarine kills are optional" in mission_intro or "submarine" not in mission_intro:
             report.error(
-                f"{mission_path.name}: campaign.ini MissionIntro_en must reflect the required Han submarine kill"
+                f"{mission_path.name}: campaign.ini MissionIntro_en must reflect the required submarine kills"
             )
+        elif not is_submarine_only_mission(mission_path):
+            sub_types = {values.get("Type", "") for values in enemy_subs}
+            expected_keywords = {
+                "plan_ssn_han": "han",
+                "wp_ss_kilo": "kilo",
+                "wp_ssn_victor3_imp": "victor",
+            }
+            for sub_type, keyword in expected_keywords.items():
+                if sub_type in sub_types and keyword not in mission_intro:
+                    report.error(
+                        f"{mission_path.name}: campaign.ini MissionIntro_en must reflect the required {keyword} submarine kill"
+                    )
 
 
 def check_player_roster(
@@ -2807,8 +3141,15 @@ def check_roster(
         10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4, "plaaf_kj100a": 1},
     }
     expected_helicopter_counts = {
+        2: {"plan_ka-28": 1},
         3: {"wp_ka-27": 1},
+        4: {"wp_ka-27": 1, "plan_ka-28": 1},
+        5: {"wp_ka-27": 1, "plan_ka-28": 1},
+        6: {"wp_ka-27": 1, "plan_ka-28": 1},
         7: {"wp_ka-27": 1},
+        8: {"wp_ka-27": 1, "plan_ka-28": 1},
+        9: {"wp_ka-27": 1, "plan_ka-28": 1},
+        10: {"wp_ka-27": 1, "plan_ka-28": 1, "plan_z-9c": 1},
     }
     for number, _, _ in mission_entries:
         sections = mission_sections.get(number, {})

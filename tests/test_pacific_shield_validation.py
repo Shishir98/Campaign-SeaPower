@@ -213,10 +213,30 @@ class CampaignValidationTests(unittest.TestCase):
                         text,
                         r"destroy (both|all three) hostile surface ships and (the Kilo submarine|both hostile submarines)",
                     )
-                elif number in (9, 10):
+                elif number in (2, 4, 6):
                     self.assertRegex(
                         text,
                         r"All hostile surface ships and the Han submarine are required kills[.;]",
+                    )
+                elif number == 5:
+                    self.assertRegex(
+                        text,
+                        r"All hostile surface ships and the Kilo submarine are required kills[.;]",
+                    )
+                elif number == 8:
+                    self.assertRegex(
+                        text,
+                        r"All hostile surface ships and both hostile submarines \(Han and Kilo\) are required kills[.;]",
+                    )
+                elif number == 9:
+                    self.assertRegex(
+                        text,
+                        r"All hostile surface ships and both hostile submarines \(Han and Victor III\) are required kills[.;]",
+                    )
+                elif number == 10:
+                    self.assertRegex(
+                        text,
+                        r"All hostile surface ships and all three hostile submarines \(Han, Victor III and Kilo\) are required kills[.;]",
                     )
                 else:
                     self.assertIn("All hostile surface ships are required kills.", text)
@@ -332,11 +352,28 @@ class CampaignValidationTests(unittest.TestCase):
                     self.assertTrue(any("submarine-only deployment zone must appear on both maps" in error
                                         for error in report.errors))
                 else:
-                    modified["Zone_SubmarineDeployment"]["VisibleIn"] = "CampaignMap,BriefingMap"
+                    modified["Zone_SubmarineDeployment"]["VisibleIn"] = "BriefingMap"
                     report = campaign.Report()
                     campaign.check_map_display_policy(path, modified, report)
-                    self.assertTrue(any("submarine zone must appear only on the briefing map" in error
+                    self.assertTrue(any("tactical submarine patrol box must appear on both maps" in error
                                         for error in report.errors))
+
+                hostile_subs = sum(1 for k in sections if re.fullmatch(r"Taskforce2Submarine\d+", k))
+                hostile_helos = sum(1 for k in sections if re.fullmatch(r"Taskforce2Helicopter\d+", k))
+                sub_syms = [name for name in declared if re.fullmatch(r"MapSymbol_Submarine\d+", name)]
+                helo_syms = [name for name in declared if re.fullmatch(r"MapSymbol_Helicopter\d+", name)]
+                self.assertEqual(len(sub_syms), hostile_subs)
+                self.assertEqual(len(helo_syms), hostile_helos)
+                if sub_syms:
+                    modified = deepcopy(sections)
+                    sym_key = next(
+                        k for k, v in modified["MapSymbols"].items()
+                        if v == sub_syms[0]
+                    )
+                    del modified["MapSymbols"][sym_key]
+                    report = campaign.Report()
+                    campaign.check_map_display_policy(path, modified, report)
+                    self.assertTrue(any("MapSymbol_Submarine*" in error for error in report.errors))
 
     def test_submarine_route_checks_intermediate_water(self):
         sections = {
@@ -569,7 +606,7 @@ class CampaignValidationTests(unittest.TestCase):
                 self.assertEqual(values.get("TaskForceModeDeploymentZoneRestrictions"), "False")
         self.assertFalse(report.errors)
 
-    def test_submarine_deployment_zone_is_map_wide_and_separate(self):
+    def test_submarine_deployment_zone_is_tactical_patrol_box_and_shared_main_zone(self):
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
             with self.subTest(mission=path.name):
@@ -577,30 +614,45 @@ class CampaignValidationTests(unittest.TestCase):
                 campaign.check_submarine_deployment_zone(path, sections, report)
                 self.assertFalse(report.errors, report.errors)
                 if not campaign.is_submarine_only_mission(path):
-                    self.assertEqual(sections["Zone_Deployment"]["AllowedUnitTypes"], "Vessel")
+                    surface_types = {
+                        item.strip()
+                        for item in sections["Zone_Deployment"]["AllowedUnitTypes"].split(",")
+                    }
+                    self.assertIn("Vessel", surface_types)
+                    self.assertIn("Submarine", surface_types)
+                    width = float(sections["Zone_SubmarineDeployment"]["WidthNm"])
+                    height = float(sections["Zone_SubmarineDeployment"]["HeightNm"])
+                    self.assertTrue(24.0 <= width <= 60.0)
+                    self.assertTrue(24.0 <= height <= 60.0)
                 self.assertEqual(
                     sections["Zone_SubmarineDeployment"]["AllowedUnitTypes"], "Submarine"
                 )
+                self.assertEqual(
+                    {item.strip() for item in sections["Zone_SubmarineDeployment"]["VisibleIn"].split(",")},
+                    {"CampaignMap", "BriefingMap"},
+                )
 
-    def test_submarine_deployment_zone_rejects_small_or_shared_zone(self):
+    def test_submarine_deployment_zone_rejects_oversized_or_invalid_zone(self):
         sections = {
             "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
             "Zones": {"Zone1": "Zone_Deployment", "Zone2": "Zone_SubmarineDeployment"},
-            "Zone_Deployment": {"AllowedUnitTypes": "Vessel"},
+            "Zone_Deployment": {"AllowedUnitTypes": "Vessel,Submarine,Helicopter,Aircraft,Land"},
             "Zone_SubmarineDeployment": {
-                "Type": "Deployment", "Shape": "Rectangle", "GeoPoint": "0,0",
-                "WidthNm": "1000", "HeightNm": "1000", "AllowedUnitTypes": "Submarine",
+                "Type": "Deployment", "Shape": "Rectangle", "GeoPoint": "0.5,0",
+                "WidthNm": "30", "HeightNm": "30", "AllowedUnitTypes": "Submarine",
             },
         }
         report = campaign.Report()
         campaign.check_submarine_deployment_zone(Path("mission.ini"), sections, report)
         self.assertFalse(report.errors)
 
-        sections["Zone_SubmarineDeployment"]["WidthNm"] = "32"
+        sections["Zone_Deployment"]["AllowedUnitTypes"] = "Vessel"
+        sections["Zone_SubmarineDeployment"]["WidthNm"] = "1000"
         sections["Zone_SubmarineDeployment"]["AllowedUnitTypes"] = "Vessel,Submarine"
         report = campaign.Report()
         campaign.check_submarine_deployment_zone(Path("mission.ini"), sections, report)
-        self.assertTrue(any("at least 1000 NM" in error for error in report.errors))
+        self.assertTrue(any("both vessels and submarines" in error for error in report.errors))
+        self.assertTrue(any("24-60 NM" in error for error in report.errors))
         self.assertTrue(any("must allow submarines only" in error for error in report.errors))
 
     def test_coastal_defenses_are_active_radar_and_mutually_covered(self):
@@ -744,7 +796,11 @@ class CampaignValidationTests(unittest.TestCase):
         bad_meta["MissionIntro_en"] = "Destroy ships; submarine kills are optional."
         intro_report = campaign.Report()
         campaign.check_briefing_date(MISSIONS / "09 Strait Pressure.ini", m09_sections, bad_meta, ROOT, intro_report)
-        self.assertTrue(any("required Han submarine kill" in e for e in intro_report.errors))
+        self.assertTrue(any("required submarine kills" in e for e in intro_report.errors))
+        bad_meta["MissionIntro_en"] = "Destroy all surface ships and the Han submarine."
+        intro_report = campaign.Report()
+        campaign.check_briefing_date(MISSIONS / "09 Strait Pressure.ini", m09_sections, bad_meta, ROOT, intro_report)
+        self.assertTrue(any("required victor submarine kill" in e for e in intro_report.errors))
 
     def test_submarine_only_missions_enforce_asw_biologics_and_clearance(self):
         inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
@@ -799,14 +855,225 @@ class CampaignValidationTests(unittest.TestCase):
                 campaign.check_waypoint_commands_and_heading(path, "Taskforce2Vessel1", bad_asw, asw_report)
                 self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in asw_report.errors))
 
-                # Reject submarine-only hostile submarine that fails to cycle Towed + Radar + Sonar
+                # Reject submarine-only hostile submarine that fails to cycle hardware-appropriate sensors
                 bad_sub = deepcopy(sections["Taskforce2Submarine1"])
                 bad_sub["Waypoints"] = "20.00,shallow,-30.00|Loop"
                 sub_report = campaign.Report()
                 campaign.check_waypoint_commands_and_heading(path, "Taskforce2Submarine1", bad_sub, sub_report)
-                self.assertTrue(any("must cycle Towed_On and Towed_Off" in e for e in sub_report.errors))
+                if bad_sub.get("Type") in campaign.TOWED_SONAR_SUBMARINE_TYPES:
+                    self.assertTrue(any("must cycle Towed_On and Towed_Off" in e for e in sub_report.errors))
                 self.assertTrue(any("must cycle SurfaceSearch_On and SurfaceSearch_Off" in e for e in sub_report.errors))
                 self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in sub_report.errors))
+
+    def test_surface_mission_submarines_use_forward_loops_and_valid_sensor_cycling(self):
+        expected_subs = {
+            1: 0, 2: 1, 4: 1, 5: 1, 6: 1, 8: 2, 9: 2, 10: 3,
+        }
+        for number, expected_count in expected_subs.items():
+            path = next(MISSIONS.glob(f"{number:02d} *.ini"))
+            sections = campaign.parse_ini(path, campaign.Report())
+            subs = [
+                (name, values) for name, values in sections.items()
+                if re.fullmatch(r"Taskforce2Submarine\d+", name)
+            ]
+            with self.subTest(mission=number):
+                self.assertEqual(len(subs), expected_count)
+                for name, values in subs:
+                    report = campaign.Report()
+                    campaign.check_waypoint_commands_and_heading(path, name, values, report)
+                    self.assertFalse(report.errors, report.errors)
+                    self.assertTrue(values.get("Waypoints", "").endswith("|Loop"))
+
+                    # Open non-loop patrol is rejected
+                    bad = deepcopy(values)
+                    bad["Waypoints"] = "10.00,shallow,10.00/SetSensors,Sonar_On,SurfaceSearch_On"
+                    bad_report = campaign.Report()
+                    campaign.check_waypoint_commands_and_heading(path, name, bad, bad_report)
+                    self.assertTrue(any("closed |Loop patrol" in e for e in bad_report.errors))
+                    self.assertTrue(any("Sonar_On and Sonar_Off" in e for e in bad_report.errors))
+
+    def test_towed_array_commands_match_actual_hull_hardware_and_speed(self):
+        # Non-towed submarines (Han and Kilo) must reject TowedArrayDeployed and Towed_On/Off
+        for sub_type in ("plan_ssn_han", "wp_ss_kilo"):
+            bad_sub = {
+                "Type": sub_type,
+                "Telegraph": "2",
+                "TowedArrayDeployed": "True",
+                "RelativePositionInNM": "0,shallow,0",
+                "Heading": "0",
+                "Waypoints": (
+                    "0,shallow,10/SetTelegraph,1/SetSensors,Towed_On,Sonar_Off,SurfaceSearch_Off|"
+                    "10,shallow,10/SetTelegraph,2/SetSensors,Towed_Off,Sonar_On,SurfaceSearch_On|"
+                    "0,shallow,0/SetTelegraph,1/SetSensors,Towed_On,Sonar_Off,SurfaceSearch_Off|Loop"
+                ),
+            }
+            report = campaign.Report()
+            campaign.check_waypoint_commands_and_heading(Path("09 test.ini"), "Taskforce2Submarine1", bad_sub, report)
+            self.assertTrue(any("has no towed sonar array" in e for e in report.errors))
+
+        # Towed-array Victor III Improved requires TowedArrayDeployed=True, Towed_On/Off, and Telegraph >= 1
+        bad_victor = {
+            "Type": "wp_ssn_victor3_imp",
+            "Telegraph": "0",
+            "TowedArrayDeployed": "False",
+            "RelativePositionInNM": "0,shallow,0",
+            "Heading": "0",
+            "Waypoints": (
+                "0,shallow,10/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|"
+                "10,shallow,10/SetTelegraph,2/SetSensors,Sonar_On,SurfaceSearch_On|"
+                "0,shallow,0/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|Loop"
+            ),
+        }
+        report = campaign.Report()
+        campaign.check_waypoint_commands_and_heading(Path("09 test.ini"), "Taskforce2Submarine2", bad_victor, report)
+        self.assertTrue(any("must set TowedArrayDeployed=True" in e for e in report.errors))
+        self.assertTrue(any("must cycle Towed_On and Towed_Off" in e for e in report.errors))
+        self.assertTrue(any("MinDeploySpeed" in e for e in report.errors))
+
+        # Non-towed surface ship (Type 053H3 / Sovremenny) must reject Towed_On/Off
+        bad_vessel = {
+            "Type": "plan_type_053h3_p1",
+            "TowedArrayDeployed": "True",
+            "RelativePositionInNM": "0,0,0",
+            "Heading": "0",
+            "Waypoints": "0,0,10/SetSensors,Sonar_On,Towed_On|0,0,20/SetSensors,Sonar_Off,Towed_Off",
+        }
+        report = campaign.Report()
+        campaign.check_waypoint_commands_and_heading(Path("02 test.ini"), "Taskforce2Vessel5", bad_vessel, report)
+        self.assertTrue(any("has no towed sonar array" in e for e in report.errors))
+
+    def test_submarine_loop_closing_leg_checks_terrain_depth(self):
+        # Waypoints form a triangle where legs 1->2 and 2->3 are deep, but the closing leg 3->1 crosses a shoal
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Taskforce2Submarine1": {
+                "Type": "plan_ssn_han",
+                "Telegraph": "2",
+                "Heading": "0",
+                "RelativePositionInNM": "0,shallow,0",
+                "Waypoints": (
+                    "0,shallow,20/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|"
+                    "20,shallow,20/SetTelegraph,2/SetSensors,Sonar_On,SurfaceSearch_On|"
+                    "20,shallow,0/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|Loop"
+                ),
+            },
+        }
+        # Shoal sits near (10, 10) NM -> lat ~ 0.1667, lon ~ 0.1667, which lies ONLY on closing leg (20,0)->(0,20)
+        report = campaign.Report()
+        with patch.object(
+            campaign,
+            "lowres_elevation",
+            side_effect=lambda terrain, lat, lon: -5 if (0.14 < lat < 0.19 and 0.14 < lon < 0.19) else -100,
+        ):
+            campaign.check_surface_terrain(Path("09 test.ini"), sections, b"", report)
+        self.assertTrue(any("submarine route samples" in e for e in report.errors))
+
+    def test_submarine_patrol_waypoints_stay_clear_of_deployment_zone(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "Zone_Deployment": {"GeoPoint": "0,0", "WidthNm": "20", "HeightNm": "20"},
+            "Taskforce2Submarine1": {
+                "RelativePositionInNM": "60,shallow,0",
+                "Waypoints": "55,shallow,10|5,shallow,0|55,shallow,-10|Loop",
+            },
+        }
+        report = campaign.Report()
+        campaign.check_deployment_clearance(Path("02 test.ini"), sections, {}, ROOT, report)
+        self.assertTrue(any("submarine patrol waypoint" in e for e in report.errors))
+
+    def test_shipborne_asw_helicopters_validate_homebase_flightdeck_loadout_and_sonobuoys(self):
+        path = MISSIONS / "10 Pacific Shield.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        report = campaign.Report()
+        campaign.check_air_operations(path, sections, None, report)
+        self.assertFalse(report.errors, report.errors)
+
+        # Reject Jianghu II (no FlightDeck) as HomeBase
+        bad_home = deepcopy(sections)
+        bad_home["Taskforce2Vessel1"]["Type"] = "plan_ff_jianghu2"
+        bad_home["Taskforce2Helicopter1"]["HomeBase"] = "Taskforce2Vessel1"
+        r1 = campaign.Report()
+        campaign.check_air_operations(path, bad_home, None, r1)
+        self.assertTrue(any("does not have a FlightDeck" in e for e in r1.errors))
+
+        # Reject invalid loadout on plan_z-9c ("ASW" does not exist; must be ASWKiller or ASWHunter)
+        bad_loadout = deepcopy(sections)
+        bad_loadout["Taskforce2Helicopter3"]["LoadoutVariant"] = "ASW"
+        r2 = campaign.Report()
+        campaign.check_air_operations(path, bad_loadout, None, r2)
+        self.assertTrue(any("ASW loadout 'ASW' is invalid" in e for e in r2.errors))
+
+        # Reject AttackAtWaypoint sonobuoy command on plan_z-9c (no sonobuoys carried)
+        bad_buoy = deepcopy(sections)
+        bad_buoy["Taskforce2Helicopter3"]["Waypoints"] = (
+            "12.00,1000,-30.00/AttackAtWaypoint,wp_rgb-nm1,12.00:1000:-30.00,1|12.00,1000,-18.00|Loop"
+        )
+        r3 = campaign.Report()
+        campaign.check_air_operations(path, bad_buoy, None, r3)
+        self.assertTrue(any("AttackAtWaypoint ammo 'wp_rgb-nm1' is not carried" in e for e in r3.errors))
+
+    def test_neutral_biologics_validate_species_and_deep_water_terrain(self):
+        sections = {
+            "Environment": {"MapCenterLatitude": "0", "MapCenterLongitude": "0"},
+            "NeutralBiologic1": {
+                "Type": "bio_fake_kraken",
+                "RelativePositionInNM": "10,shallow,10",
+            },
+            "NeutralBiologic2": {
+                "Type": "bio_fin_whale",
+                "RelativePositionInNM": "20,shallow,20",
+            },
+        }
+        report = campaign.Report()
+        with patch.object(
+            campaign,
+            "lowres_elevation",
+            side_effect=lambda terrain, lat, lon: -5 if lon > 0.25 else -100,
+        ):
+            campaign.check_surface_terrain(Path("01 test.ini"), sections, b"", report)
+        self.assertTrue(any("invalid biologic species" in e for e in report.errors))
+        self.assertTrue(any("biologic position samples" in e for e in report.errors))
+
+    def test_enemy_asw_escorts_cycle_sonar_and_match_roster_and_threat_profiles(self):
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        for number in (2, 4, 5, 6, 8, 9, 10):
+            path = next(MISSIONS.glob(f"{number:02d} *.ini"))
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=number):
+                self.assertTrue(camp[f"Mission{number}"]["TaskForceModeThreatProfileSub"].startswith("True,"))
+                # Removing sonar cycling from all vessels in a sub-equipped surface mission must fail
+                modified = deepcopy(sections)
+                for name, values in modified.items():
+                    if re.fullmatch(r"Taskforce2Vessel\d+", name):
+                        values["Waypoints"] = re.sub(r"/SetSensors,[^|]+", "", values.get("Waypoints", ""))
+                report = campaign.Report()
+                campaign.check_air_operations(path, modified, None, report)
+                self.assertTrue(any("ASW escort cycling Sonar_On/Sonar_Off" in e for e in report.errors))
+
+        # Verify Mission 2 has no Soviet submarine or helicopter before Mission 3
+        m02_path = MISSIONS / "02 Luzon Lifeline.ini"
+        m02 = campaign.parse_ini(m02_path, campaign.Report())
+        bad_m02 = deepcopy(m02)
+        bad_m02["Taskforce2Submarine1"]["Nation"] = "Soviet"
+        r_soviet = campaign.Report()
+        campaign.check_soviet_required_kills(2, m02_path, bad_m02, {}, r_soviet)
+        self.assertTrue(any("must not appear before Mission 3" in e for e in r_soviet.errors))
+
+    def test_kilo_diesel_patrol_uses_stealth_telegraph_limits(self):
+        bad_kilo = {
+            "Type": "wp_ss_kilo",
+            "Telegraph": "4",
+            "RelativePositionInNM": "0,shallow,0",
+            "Heading": "0",
+            "Waypoints": (
+                "0,shallow,10/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|"
+                "10,shallow,10/SetTelegraph,3/SetSensors,Sonar_On,SurfaceSearch_On|"
+                "0,shallow,0/SetTelegraph,1/SetSensors,Sonar_Off,SurfaceSearch_Off|Loop"
+            ),
+        }
+        report = campaign.Report()
+        campaign.check_waypoint_commands_and_heading(Path("05 test.ini"), "Taskforce2Submarine1", bad_kilo, report)
+        self.assertTrue(any("diesel-electric wp_ss_kilo must maintain stealth Telegraph 1-2" in e for e in report.errors))
 
 
 if __name__ == "__main__":
