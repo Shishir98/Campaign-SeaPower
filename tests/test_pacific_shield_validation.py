@@ -133,7 +133,7 @@ class CampaignValidationTests(unittest.TestCase):
                     float(arrival["Condition_Condition1_AreaRadiusNM"]),
                 )
                 self.assertFalse(report.errors)
-        self.assertEqual(escort_count, 6)
+        self.assertEqual(escort_count, 4)
 
     def test_submarine_band_is_distinct_from_surface_clearance(self):
         sections = {
@@ -163,7 +163,12 @@ class CampaignValidationTests(unittest.TestCase):
                 modified = deepcopy(sections)
                 map_lat = float(modified["Environment"]["MapCenterLatitude"])
                 map_lon = float(modified["Environment"]["MapCenterLongitude"])
-                zone = modified["Zone_Deployment"]
+                zone_key = (
+                    "Zone_SubmarineDeployment"
+                    if campaign.is_submarine_only_mission(path)
+                    else "Zone_Deployment"
+                )
+                zone = modified[zone_key]
                 zone_lat, zone_lon = map(float, zone["GeoPoint"].split(",")[:2])
                 longitude_scale = 60 * math.cos(math.radians(map_lat))
                 east = (zone_lon - map_lon) * longitude_scale
@@ -173,9 +178,14 @@ class CampaignValidationTests(unittest.TestCase):
                     campaign.Report(),
                 )[f"Mission{int(path.name[:2])}"]
                 first_group = next(
-                    value for key, value in group_data.items()
-                    if re.fullmatch(r"Group\d+", key) and value.startswith("FirstContact|")
+                    (
+                        value for key, value in group_data.items()
+                        if re.fullmatch(r"Group\d+", key) and len(value.split("|", 2)[2].split(",")) >= 2
+                    ),
+                    None,
                 )
+                if first_group is None:
+                    continue
                 member = first_group.split("|", 2)[2].split(",")[0]
                 modified[member]["RelativePositionInNM"] = f"{east + 1000},0,{north + 1000}"
                 report = campaign.Report()
@@ -198,7 +208,12 @@ class CampaignValidationTests(unittest.TestCase):
             briefing_path = ROOT / briefing_ref.replace("\\", "/")
             text = " ".join(ET.parse(briefing_path).getroot().itertext())
             with self.subTest(mission=number):
-                if number in (3, 9, 10):
+                if number in campaign.SUBMARINE_ONLY_MISSIONS:
+                    self.assertRegex(
+                        text,
+                        r"destroy (both|all three) hostile surface ships and (the Kilo submarine|both hostile submarines)",
+                    )
+                elif number in (9, 10):
                     self.assertRegex(
                         text,
                         r"All hostile surface ships and the Han submarine are required kills[.;]",
@@ -263,7 +278,7 @@ class CampaignValidationTests(unittest.TestCase):
             campaign.check_air_operations(path, sections, None, report)
             with self.subTest(mission=mission):
                 self.assertFalse(report.errors, report.errors)
-                if mission >= 2:
+                if mission >= 2 and mission not in campaign.SUBMARINE_ONLY_MISSIONS:
                     modified = deepcopy(sections)
                     modified["Taskforce1Aircraft3"]["RelativePositionInNM"] = "1000,10000,1000"
                     report = campaign.Report()
@@ -297,6 +312,7 @@ class CampaignValidationTests(unittest.TestCase):
 
                 modified = deepcopy(sections)
                 modified["Taskforce2Vessel1"]["RelativePositionInNM"] = "10000,0,10000"
+                modified["Taskforce2Vessel2"]["RelativePositionInNM"] = "10000,0,10000"
                 report = campaign.Report()
                 campaign.check_map_display_policy(path, modified, report)
                 self.assertTrue(any("outside the contact estimate" in error
@@ -309,11 +325,18 @@ class CampaignValidationTests(unittest.TestCase):
                 self.assertTrue(any("tactical overlay" in error for error in report.errors))
 
                 modified = deepcopy(sections)
-                modified["Zone_SubmarineDeployment"]["VisibleIn"] = "CampaignMap,BriefingMap"
-                report = campaign.Report()
-                campaign.check_map_display_policy(path, modified, report)
-                self.assertTrue(any("submarine zone must appear only on the briefing map" in error
-                                    for error in report.errors))
+                if campaign.is_submarine_only_mission(path):
+                    modified["Zone_SubmarineDeployment"]["VisibleIn"] = "BriefingMap"
+                    report = campaign.Report()
+                    campaign.check_map_display_policy(path, modified, report)
+                    self.assertTrue(any("submarine-only deployment zone must appear on both maps" in error
+                                        for error in report.errors))
+                else:
+                    modified["Zone_SubmarineDeployment"]["VisibleIn"] = "CampaignMap,BriefingMap"
+                    report = campaign.Report()
+                    campaign.check_map_display_policy(path, modified, report)
+                    self.assertTrue(any("submarine zone must appear only on the briefing map" in error
+                                        for error in report.errors))
 
     def test_submarine_route_checks_intermediate_water(self):
         sections = {
@@ -387,6 +410,8 @@ class CampaignValidationTests(unittest.TestCase):
                 report = campaign.Report()
                 campaign.check_air_operations(path, sections, None, report)
                 self.assertFalse(report.errors, report.errors)
+                if campaign.is_submarine_only_mission(path):
+                    continue
                 modified = deepcopy(sections)
                 awacs = next(unit for name, unit in modified.items()
                              if re.fullmatch(r"Taskforce2Aircraft\d+", name)
@@ -447,11 +472,11 @@ class CampaignValidationTests(unittest.TestCase):
         expected_loadouts = {
             1: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             2: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("plaaf_kj100a", "Recon"): 1}),
-            3: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
+            3: Counter(),
             4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
             5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            7: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
+            7: Counter({("wp_tu-142m", "ASW"): 1}),
             8: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             9: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             10: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 6, ("pla_h-6d", "AntiShip"): 4, ("plaaf_j-10a", "AirToAirIntercept"): 2, ("plaaf_j-10a", "Strike"): 2, ("plaaf_kj100a", "Recon"): 1}),
@@ -473,6 +498,24 @@ class CampaignValidationTests(unittest.TestCase):
                     int(sections["Mission"]["NumberOfTaskforce2Aircraft"]),
                     sum(expected_loadouts[mission_number].values()),
                 )
+                if mission_number in campaign.SUBMARINE_ONLY_MISSIONS:
+                    helicopters = {
+                        name: unit for name, unit in sections.items()
+                        if re.fullmatch(r"Taskforce2Helicopter\d+", name)
+                    }
+                    all_air = {**aircraft, **helicopters}
+                    staged = {name for name, unit in all_air.items() if unit.get("Disabled") == "True"}
+                    activated = [
+                        unit.strip()
+                        for name, trigger in sections.items()
+                        if re.fullmatch(r"Trigger\d+", name)
+                        and trigger.get("Condition_Condition1_Type") == "Time"
+                        and trigger.get("Action_SetEnabledStatus") == "True"
+                        for unit in trigger.get("Action_Units", "").split(",")
+                    ]
+                    self.assertEqual(set(activated), staged)
+                    self.assertEqual(len(activated), len(staged))
+                    continue
                 recon = [unit for unit in aircraft.values() if unit.get("Type") == "plaaf_kj100a"]
                 self.assertEqual(len(recon), 1)
                 self.assertEqual(recon[0].get("RadarsActive"), "True")
@@ -533,7 +576,8 @@ class CampaignValidationTests(unittest.TestCase):
                 report = campaign.Report()
                 campaign.check_submarine_deployment_zone(path, sections, report)
                 self.assertFalse(report.errors, report.errors)
-                self.assertEqual(sections["Zone_Deployment"]["AllowedUnitTypes"], "Vessel")
+                if not campaign.is_submarine_only_mission(path):
+                    self.assertEqual(sections["Zone_Deployment"]["AllowedUnitTypes"], "Vessel")
                 self.assertEqual(
                     sections["Zone_SubmarineDeployment"]["AllowedUnitTypes"], "Submarine"
                 )
@@ -640,7 +684,7 @@ class CampaignValidationTests(unittest.TestCase):
             report = campaign.Report()
             sections, _ = campaign.check_mission(path, inventory, report)
             self.assertFalse(report.errors, report.errors)
-            if int(path.name[:2]) >= 2:
+            if int(path.name[:2]) >= 2 and not campaign.is_submarine_only_mission(path):
                 self.assertEqual(sections["Taskforce1Aircraft1"]["TaskForceModeAirTaskingSlot"], "1")
                 self.assertEqual(sections["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"], "1")
                 self.assertEqual(sections["Taskforce1Aircraft1"]["RadarsActive"], "False")
@@ -672,13 +716,13 @@ class CampaignValidationTests(unittest.TestCase):
             campaign.check_geometry(path, sections, report)
             self.assertFalse(report.errors, report.errors)
 
-        m03 = campaign.parse_ini(MISSIONS / "03 Quiet Water.ini", campaign.Report())
-        del m03["Language_en"]["AuxiliaryDestinationLabel"]
-        m03["MapSymbol_AuxiliaryDestination"]["GeoPoint"] = "30.500000,122.612000"
+        m09 = campaign.parse_ini(MISSIONS / "09 Strait Pressure.ini", campaign.Report())
+        del m09["Language_en"]["NeutralVessel1DestinationLabel"]
+        m09["MapSymbol_Destination"]["GeoPoint"] = "25.500000,123.600000"
         report = campaign.Report()
-        campaign.check_trigger_references(MISSIONS / "03 Quiet Water.ini", m03, report)
-        campaign.check_geometry(MISSIONS / "03 Quiet Water.ini", m03, report)
-        self.assertTrue(any("AuxiliaryDestinationLabel" in e for e in report.errors))
+        campaign.check_trigger_references(MISSIONS / "09 Strait Pressure.ini", m09, report)
+        campaign.check_geometry(MISSIONS / "09 Strait Pressure.ini", m09, report)
+        self.assertTrue(any("NeutralVessel1DestinationLabel" in e for e in report.errors))
         self.assertTrue(any("destination symbol does not align" in e for e in report.errors))
 
     def test_player_roster_dates_and_campaign_intro_submarine_policy(self):
@@ -695,12 +739,74 @@ class CampaignValidationTests(unittest.TestCase):
         self.assertTrue(any("out of 2005 service-date range" in e for e in bad_report.errors))
 
         camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
-        m03_sections = campaign.parse_ini(MISSIONS / "03 Quiet Water.ini", campaign.Report())
-        bad_meta = deepcopy(camp["Mission3"])
+        m09_sections = campaign.parse_ini(MISSIONS / "09 Strait Pressure.ini", campaign.Report())
+        bad_meta = deepcopy(camp["Mission9"])
         bad_meta["MissionIntro_en"] = "Destroy ships; submarine kills are optional."
         intro_report = campaign.Report()
-        campaign.check_briefing_date(MISSIONS / "03 Quiet Water.ini", m03_sections, bad_meta, ROOT, intro_report)
+        campaign.check_briefing_date(MISSIONS / "09 Strait Pressure.ini", m09_sections, bad_meta, ROOT, intro_report)
         self.assertTrue(any("required Han submarine kill" in e for e in intro_report.errors))
+
+    def test_submarine_only_missions_enforce_asw_biologics_and_clearance(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        self.assertEqual(camp["Mission3"]["Parents"], "2")
+        self.assertEqual(camp["Mission4"]["Parents"], "2")
+        self.assertEqual(camp["Mission7"]["Parents"], "6")
+        self.assertEqual(camp["Mission8"]["Parents"], "6")
+        for number, fname, expected_vessels, expected_subs, expected_whales in (
+            (3, "03 Quiet Water.ini", 2, 1, 4),
+            (7, "07 Northern Intercept.ini", 3, 2, 6),
+        ):
+            path = MISSIONS / fname
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=number):
+                self.assertEqual(int(sections["Mission"]["NumberOfTaskforce1Vessels"]), 0)
+                self.assertEqual(int(sections["Mission"]["NumberOfTaskforce1Submarines"]), 1)
+                self.assertEqual(int(sections["Mission"]["NumberOfTaskforce2Vessels"]), expected_vessels)
+                self.assertEqual(int(sections["Mission"]["NumberOfTaskforce2Submarines"]), expected_subs)
+                self.assertEqual(int(sections["Mission"]["NumberOfNeutralBiologics"]), expected_whales)
+                self.assertEqual(sections["Taskforce1Submarine1"].get("TaskForceModePlaceholderUnit"), "True")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeMissionGenerationType"], "Generated")
+                self.assertEqual(camp[f"Mission{number}"]["MinVessels"], "0")
+                self.assertEqual(camp[f"Mission{number}"]["MaxVessels"], "0")
+                self.assertEqual(camp[f"Mission{number}"]["MinSubmarines"], "1")
+                self.assertGreaterEqual(int(camp[f"Mission{number}"]["MaxSubmarines"]), 2)
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeEnableTaskForceBuilder"], "True")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeDeploymentOptions"], "True")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesTaskForce"], "False")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesAirwing"], "False")
+                self.assertEqual(camp[f"Mission{number}"]["TaskForceModeIncludesSubmarine"], "True")
+
+                # Reject non-ASW enemy aircraft in a submarine-only mission
+                bad_air = deepcopy(sections)
+                bad_air["Taskforce2Helicopter1"]["Type"] = "pla_j-7c"
+                air_report = campaign.Report()
+                campaign.check_air_operations(path, bad_air, None, air_report)
+                self.assertTrue(any("must be ASW-only" in e for e in air_report.errors))
+
+                # Reject hostile surface ship closer than 18 NM to Zone_SubmarineDeployment (30 NM from anchor)
+                bad_clearance = deepcopy(sections)
+                anchor_pos = bad_clearance["Taskforce1Submarine1"]["RelativePositionInNM"]
+                bad_clearance["Taskforce2Vessel1"]["RelativePositionInNM"] = anchor_pos.replace("shallow", "0")
+                clr_report = campaign.Report()
+                campaign.check_deployment_clearance(path, bad_clearance, inventory, ROOT, clr_report)
+                self.assertTrue(any("requires at least 18.0 NM" in e for e in clr_report.errors))
+
+                # Reject submarine-only hostile vessel that fails to cycle Sonar_On/Sonar_Off
+                bad_asw = deepcopy(sections["Taskforce2Vessel1"])
+                bad_asw["Waypoints"] = "20.00,0,-30.00/SetTelegraph,2/SetSensors,Sonar_On"
+                asw_report = campaign.Report()
+                campaign.check_waypoint_commands_and_heading(path, "Taskforce2Vessel1", bad_asw, asw_report)
+                self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in asw_report.errors))
+
+                # Reject submarine-only hostile submarine that fails to cycle Towed + Radar + Sonar
+                bad_sub = deepcopy(sections["Taskforce2Submarine1"])
+                bad_sub["Waypoints"] = "20.00,shallow,-30.00|Loop"
+                sub_report = campaign.Report()
+                campaign.check_waypoint_commands_and_heading(path, "Taskforce2Submarine1", bad_sub, sub_report)
+                self.assertTrue(any("must cycle Towed_On and Towed_Off" in e for e in sub_report.errors))
+                self.assertTrue(any("must cycle SurfaceSearch_On and SurfaceSearch_Off" in e for e in sub_report.errors))
+                self.assertTrue(any("must cycle Sonar_On and Sonar_Off" in e for e in sub_report.errors))
 
 
 if __name__ == "__main__":

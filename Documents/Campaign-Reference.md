@@ -213,6 +213,23 @@ The Virginia's date-based ammunition aliases map the 2005-era default to MK48-6 
 |---|---|---|---|---|
 | `plan_ssn_han` / V1,3 | Yu-3 | Torpedo | `plan_yu-3` | 8.5 max launch |
 | `plan_ssn_han` / V1,3 | Yu-4 | Torpedo | `plan_yu-4` | 8.1 max launch |
+| `wp_ss_kilo` / V2,6,7 | 53-65K / TEST-71 / SET-65 | Torpedo (`original`, 1981–2016) | Base-game submarine torpedoes | `[FILE]` 2005-in-range variants used in Missions 3 and 7 |
+| `wp_ssn_victor3_imp` / V2 | 53-65K / TEST-71 / SS-N-15 / SS-N-16 | Torpedo / ASW missile (`original`, 1988–2013) | Base-game SSN weapons | `[FILE]` 2005-in-range variant used in Mission 7 |
+
+### Hostile ASW aircraft & helicopters (Missions 3 and 7)
+
+| Unit / squadron | Provider | Loadout | Key ASW stores / role |
+|---|---|---|---|
+| `plan_sh-5` / `Squadron1` | `original` (1986+) | `ASW` | `plan_skf-1` passive sonobuoys, `plan_skf-2` active sonobuoys, `it_a-244s_air` torpedoes |
+| `wp_il-38` / `Squadron1` | `original` (1969+) | `ASW` | `wp_rgb-1` passive sonobuoys, `wp_rgb-3` active sonobuoys, `wp_at-2` torpedoes |
+| `wp_tu-142m` / `Squadron1` | `original` (1975+) | `ASW` | `wp_rgb-1` passive sonobuoys, long-range ASW patrol |
+| `wp_ka-27` / `Squadron1` | `original` (1977+) | `ASW` | `wp_rgb-nm1` sonobuoys, `wp_umgt-1` torpedoes (`HomeBase` Udaloy) |
+| `plan_ka-28` / `Squadron1` | `3775128499` (1997+) | `ASW` | Shipborne PLAN ASW helicopter (`HomeBase` Type 052B) |
+| `plan_z-9c` / `Squadron1` | `3775128499` (1987+) | `ASWKiller` | Shipborne PLAN ASW helicopter (`HomeBase` Type 053H3, Mission 7) |
+
+### Neutral underwater life (Missions 3 and 7)
+
+- `[FILE]` `bio_fin_whale`, `bio_humpback_whale`, and `bio_blue_whale` (`original/biologic/`, `DetectedAs=Submarine`, `AutomateRoute=True`) are placed as `NeutralBiologic*` entries in Mission 3 (4 whales) and Mission 7 (6 whales) to create realistic passive-sonar clutter.
 
 The data is drawn from `WeaponSystem` and referenced magazine sections in selected unit definitions, then the associated ammunition `.ini` files in the installed base game and Workshop packages. Source/provider index: `campaigns/pacific-shield/player_task_force_roster.ini`, `campaigns/pacific-shield/enemy_theater_roster.ini` and `../Unit-Inventory.csv`.
 
@@ -275,7 +292,7 @@ The authoritative authored roster and price overrides are in `campaigns/pacific-
 
 | Feature | Authored/static evidence | Still unverified in-game |
 |---|---|---|
-| Persistent player force | All missions use `Generated`; `Taskforce1Vessel1` is the player anchor. | Generated placement, player-selected composition, identity/loss carryover and save/reload. |
+| Persistent player force | Surface missions (1, 2, 4–6, 8–10) use `Generated` with `Taskforce1Vessel1` as anchor; optional submarine-only Missions 3 and 7 use `Generated` (`TaskForceModeMissionGenerationType=Generated`, `MinVessels=0`, `MaxVessels=0`, `MinSubmarines=1`, `MaxSubmarines=6`, `TaskForceModeDeploymentOptions=True`, `TaskForceModeEnableTaskForceBuilder=True`) with `TaskForceModePlaceholderUnit=True` on `Taskforce1Submarine1` so players can deploy any owned submarine(s) while surface ships never spawn. | Generated placement, player-selected composition, identity/loss carryover and save/reload remain `[UNKNOWN]` until verified in-game on a fresh save. |
 | Player submarines | Campaign flags and roster entries offer submarines from Mission 2 onward. | Builder placement, generated identity, control, loadout and persistence. Submarine participation is an open blocker, not guaranteed. |
 | Player air operations | Friendly airfield preparation is configured in each mission. Missions 2-10 define Air Tasking flights for one 2-ship Fighter/CAP flight (`Slot=1` on both entries, accepting `AirToAir/AirToAirLongRange/AirToAirIntercept`) and one MPA/ASW/ESM/AEW Recon aircraft (`Slot=1`, accepting `Recon/AEW/ASW/EW`); the player selects from available, unassigned campaign aircraft. Their mission-file starts are authored 15-55 nm forward/flank of the player fleet anchor with `RadarsActive=False`, matching the silent `Taskforce1Vessel1` anchor, though whether the game honors those coordinates and EMCON flags on assigned flights is [UNKNOWN]. Enemy aircraft are finite placed entries: one active KJ-100A starting on an inbound transit leg (95-260 nm) into a rear patrol loop (95-185 nm), plus staged attack waves enabled in timed groups of two or more where bomber waves include fighter cover. | Airbase preparation, launch/recovery, carrier assignment, tasking, authored Air Tasking placement/EMCON inheritance, sortie size, enemy AI coordination, fuel and rearm remain unverified in-game. |
 | EMCON and sensor posture | `Taskforce1Vessel1`, `Taskforce1Aircraft1-3`, and all `Taskforce2Vessel*` / `Taskforce2Submarine*` entries start with `RadarsActive=False`; selected forward enemy surface pickets cycle surface-search radar intermittently via waypoint `/SetSensors,SurfaceSearch_On` and `/SetSensors,AirSearch_Off,SurfaceSearch_Off` commands, while `plaaf_kj100a` and radar-equipped coastal sites start with `RadarsActive=True`. | Whether dynamically generated player escorts/submarines inherit `RadarsActive=False` from `Taskforce1Vessel1` and how AI ships manage self-defense radar activation after losing external datalink tracks remain [UNKNOWN]. |
