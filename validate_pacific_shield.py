@@ -89,12 +89,11 @@ COASTAL_DEFENSE_EXPECTATIONS: dict[
         ("wp_sa-8_launcher", "Variant1", "China", 30.030, 122.260, None),
     ),
 }
-ENEMY_AIRBASE_MISSIONS = {4, 5, 6, 7, 9, 10}
+ENEMY_AIRBASE_MISSIONS = {4, 5, 6, 9, 10}
 ENEMY_AIRBASE_EXPECTATIONS: dict[int, tuple[str, str, str, float, float]] = {
     4: ("airfield_small_1", "Variant3", "China", 36.118, 120.415),
     5: ("airfield_small_1", "Variant3", "China", 30.035, 122.220),
-    6: ("airfield_small_1", "Variant3", "China", 20.015, 110.250),
-    7: ("airfield_small_1", "Variant3", "China", 36.118, 120.415),
+    6: ("airfield_small_1", "Variant3", "China", 19.990, 110.260),
     9: ("airfield_small_1", "Variant3", "China", 26.070, 119.475),
     10: ("airfield_small_1", "Variant3", "China", 30.035, 122.250),
 }
@@ -102,6 +101,8 @@ MILITARY_CIVROUTE_AIRCRAFT = {
     "pla_j-7c",
     "pla_h-6d",
     "plaaf_j-10a",
+}
+VERY_LARGE_AIRCRAFT = {
     "wp_tu-142m",
 }
 FIGHTER_COVER_TYPES = {"pla_j-7c", "plaaf_j-10a"}
@@ -556,6 +557,11 @@ def check_trigger_references(
     path: Path, sections: dict[str, dict[str, str]], report: Report
 ) -> None:
     known_sections = set(sections)
+    generated_sub_slots = (
+        {f"Taskforce1Submarine{i}" for i in range(1, 7)}
+        if is_submarine_only_mission(path)
+        else set()
+    )
     trigger_names = {name for name in sections if TRIGGER_RE.match(name)}
     objectives = set(sections.get("Taskforce1_Objectives", {}))
     for section_name, values in sections.items():
@@ -563,8 +569,12 @@ def check_trigger_references(
             continue
         for key, value in values.items():
             if key.endswith("_Units"):
+                cond_prefix = key[:-len("_Units")]
+                cond_type = values.get(f"{cond_prefix}_Type", "")
                 for unit in (item.strip() for item in value.split(",")):
                     if unit and unit not in known_sections:
+                        if cond_type == "UnitClassified" and unit in generated_sub_slots:
+                            continue
                         report.error(f"{path.name} [{section_name}]: unit reference {unit!r} is missing")
             if key.endswith("_Triggers") or key == "Action_DisableTriggers":
                 for trigger in (item.strip() for item in value.split(",")):
@@ -2375,6 +2385,12 @@ def check_military_civilian_routes(
         return
     airbase_name = airbases[0]
     airbase = sections[airbase_name]
+    airbase_nm: tuple[float, float] | None = None
+    ab_geo = airbase.get("GeoPosition", "").split(",")
+    if len(ab_geo) >= 2:
+        ab_lat, ab_lon = as_float(ab_geo[0]), as_float(ab_geo[1])
+        if ab_lat is not None and ab_lon is not None:
+            airbase_nm = ((ab_lon - map_lon) * longitude_scale, (ab_lat - map_lat) * 60.0)
     stock = parse_custom_air_group_counts(airbase)
     demanded: dict[str, int] = {}
     by_time: dict[int, list[tuple[str, dict[str, str]]]] = defaultdict(list)
@@ -2390,6 +2406,11 @@ def check_military_civilian_routes(
         if values.get("SpawnFrom") != airbase_name or values.get("DespawnAt") != airbase_name:
             report.error(f"{location}: SpawnFrom/DespawnAt must reference {airbase_name}")
         allowed = [item.strip() for item in values.get("AllowedUnits", "").split(",") if item.strip()]
+        for unit in allowed:
+            if unit in VERY_LARGE_AIRCRAFT:
+                report.error(
+                    f"{location}: Size=VeryLarge aircraft {unit!r} cannot operate from {ENEMY_AIRBASE_TYPE}"
+                )
         if not allowed or any(unit not in MILITARY_CIVROUTE_AIRCRAFT for unit in allowed):
             report.error(f"{location}: AllowedUnits must be military combat/ASW types only")
         if asw_only and any(unit not in ASW_AIRCRAFT_TYPES for unit in allowed):
@@ -2405,31 +2426,82 @@ def check_military_civilian_routes(
         start_time = as_int(values.get("StartTime"), -1)
         if start_time < 0:
             report.error(f"{location}: StartTime must be non-negative")
+        spawn_interval = values.get("SpawnInterval", "").strip()
+        interval_parts = [part.strip() for part in spawn_interval.split(",")]
+        if (
+            len(interval_parts) != 2
+            or as_int(interval_parts[0], 0) <= 0
+            or as_int(interval_parts[1], 0) <= 0
+            or as_int(interval_parts[0], 0) > as_int(interval_parts[1], 0)
+        ):
+            report.error(
+                f"{location}: SpawnInterval must be a positive min,max pair (found {spawn_interval!r})"
+            )
         by_time.setdefault(start_time, []).append((name, values))
-        points = nm_positions(values.get("Waypoints", ""))
+        raw_wp = values.get("Waypoints", "")
+        if any(chunk.strip() == "Loop" for chunk in raw_wp.split("|")):
+            report.error(f"{location}: CivilianRoute must not use |Loop")
+        points = nm_positions(raw_wp)
         if len(points) < 2:
             report.error(f"{location}: CivilianRoute needs at least two waypoints")
             continue
-        fields = values.get("Waypoints", "").split("|")[0].split(",")
-        altitude = as_float(fields[1]) if len(fields) >= 3 else None
-        if altitude is None:
-            report.error(f"{location}: first waypoint needs an altitude")
+        weapons_wp = as_int(values.get("EnableWeaponsAtWaypoint"), -1)
+        if not (1 <= weapons_wp < len(points)):
+            report.error(
+                f"{location}: EnableWeaponsAtWaypoint={values.get('EnableWeaponsAtWaypoint', '')!r} "
+                f"must be within 1..{len(points) - 1}"
+            )
+        wp_chunks = [chunk.strip() for chunk in raw_wp.split("|") if chunk.strip() and chunk.strip() != "Loop"]
+        wp_altitudes: list[float] = []
+        for chunk in wp_chunks:
+            fields = chunk.split("/")[0].split(",")
+            alt = as_float(fields[1]) if len(fields) >= 3 else None
+            if alt is not None:
+                wp_altitudes.append(alt)
+        if len(wp_altitudes) != len(points):
+            report.error(f"{location}: every CivilianRoute waypoint needs an altitude")
             continue
-        altitudes.add(altitude)
+        altitudes.add(wp_altitudes[1] if len(wp_altitudes) >= 3 else wp_altitudes[0])
+        if airbase_nm is not None:
+            climb_dist = math.dist(airbase_nm, points[0])
+            base_to_anchor = math.dist(airbase_nm, anchor)
+            if climb_dist < 5.0 or climb_dist > 40.0 or climb_dist >= base_to_anchor:
+                report.error(
+                    f"{location}: WP1 climb-out distance {climb_dist:.1f} NM from airbase is out of bounds "
+                    f"(expected 5..40 NM and closer than player anchor at {base_to_anchor:.1f} NM)"
+                )
+        bearing_point = points[1] if len(points) >= 3 else points[0]
         bearings.append(
-            math.degrees(math.atan2(points[0][0] - anchor[0], points[0][1] - anchor[1])) % 360
+            math.degrees(math.atan2(bearing_point[0] - anchor[0], bearing_point[1] - anchor[1])) % 360
         )
-        if math.dist(points[1], anchor) >= math.dist(points[0], anchor):
+        if len(points) >= 3:
+            if math.dist(points[2], anchor) >= math.dist(points[1], anchor):
+                report.error(f"{location}: air-wave route does not approach the player")
+        elif math.dist(points[1], anchor) >= math.dist(points[0], anchor):
             report.error(f"{location}: air-wave route does not approach the player")
         if terrain is not None:
-            samples = max(1, math.ceil(math.dist(points[0], points[1]) / 2))
-            for step in range(samples + 1):
-                fraction = step / samples
-                east = points[0][0] + (points[1][0] - points[0][0]) * fraction
-                north = points[0][1] + (points[1][1] - points[0][1]) * fraction
-                elevation = lowres_elevation(terrain, map_lat + north / 60, map_lon + east / longitude_scale)
-                if elevation is None or altitude < elevation * 3.28084 + 1000:
-                    report.error(f"{location}: air-wave route lacks terrain clearance")
+            legs: list[tuple[tuple[float, float], tuple[float, float], float]] = []
+            if airbase_nm is not None:
+                legs.append((airbase_nm, points[0], wp_altitudes[0]))
+            for idx in range(len(points) - 1):
+                legs.append((points[idx], points[idx + 1], min(wp_altitudes[idx], wp_altitudes[idx + 1])))
+            if airbase_nm is not None:
+                legs.append((points[-1], airbase_nm, wp_altitudes[-1]))
+            lacks_clearance = False
+            for p_start, p_end, leg_alt in legs:
+                samples = max(1, math.ceil(math.dist(p_start, p_end) / 2))
+                for step in range(samples + 1):
+                    fraction = step / samples
+                    east = p_start[0] + (p_end[0] - p_start[0]) * fraction
+                    north = p_start[1] + (p_end[1] - p_start[1]) * fraction
+                    elevation = lowres_elevation(
+                        terrain, map_lat + north / 60, map_lon + east / longitude_scale
+                    )
+                    if elevation is None or leg_alt < elevation * 3.28084 + 1000:
+                        report.error(f"{location}: air-wave route lacks terrain clearance")
+                        lacks_clearance = True
+                        break
+                if lacks_clearance:
                     break
 
     for unit_type, count in demanded.items():
@@ -3113,6 +3185,11 @@ def check_coastal_defense(
                     report.error(f"{location}: enemy airbase must use grounded GeoPosition")
                 protected_sites.append((section_name, latitude, longitude))
         stock = parse_custom_air_group_counts(values)
+        for unit_type in stock:
+            if unit_type in VERY_LARGE_AIRCRAFT:
+                report.error(
+                    f"{location}: Size=VeryLarge aircraft {unit_type!r} cannot operate from {ENEMY_AIRBASE_TYPE}"
+                )
         if any(unit_type not in MILITARY_CIVROUTE_AIRCRAFT for unit_type in stock):
             report.error(f"{location}: CustomAirGroup may only stock military combat/ASW aircraft")
         if not stock:
@@ -3391,7 +3468,7 @@ def check_roster(
         4: {"plaaf_kj100a": 1},
         5: {"plaaf_kj100a": 1},
         6: {"plaaf_kj100a": 1},
-        7: {},
+        7: {"wp_tu-142m": 1},
         8: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
         9: {"plaaf_kj100a": 1},
         10: {"plaaf_kj100a": 1},
@@ -3400,7 +3477,6 @@ def check_roster(
         4: {"pla_j-7c": 6, "pla_h-6d": 2},
         5: {"pla_j-7c": 4},
         6: {"pla_j-7c": 4, "pla_h-6d": 2},
-        7: {"wp_tu-142m": 1},
         9: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_j-10a": 2},
         10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4},
     }
@@ -3453,6 +3529,18 @@ def check_roster(
                 )
 
 
+def check_campaign_structure(
+    campaign: dict[str, dict[str, str]], report: Report
+) -> None:
+    if "File" not in campaign or not campaign["File"].get("Base", "").strip():
+        report.error("campaign.ini: missing [File] section with Base= header")
+    for number in range(1, 11):
+        section_name = f"Mission{number}"
+        values = campaign.get(section_name, {})
+        if values.get("Type") != "Mission":
+            report.error(f"[{section_name}]: expected Type=Mission")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
@@ -3462,6 +3550,7 @@ def main() -> int:
     campaign_dir = root / "campaigns" / "pacific-shield"
     campaign_path = campaign_dir / "campaign.ini"
     campaign = parse_ini(campaign_path, report)
+    check_campaign_structure(campaign, report)
     if as_int(campaign.get("Campaign", {}).get("Difficulty"), -1) != 4:
         report.error("campaign.ini: expected campaign Difficulty=4")
     terrain = load_lowres_terrain(

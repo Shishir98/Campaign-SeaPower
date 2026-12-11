@@ -11,9 +11,9 @@
     <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
     <LineBreak/>All hostile surface ships and the Han submarine are required kills. Enemy aircraft and land units are optional kills.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>The mission is configured to reveal and identify the Coalition convoy merchant to your force at the opening message; locate that contact on the tactical map. Identify other contacts before firing. The radar's 80 km and SA-8's configured 5.4 nm / 44.4 km search limits are file values; detection, engagement, exact 2005 readiness and site placement are unverified. Airbase operation and aircraft availability are not guaranteed.
+    <LineBreak/>Airbase preparation is configured at Kadena.
+    <LineBreak/>The Coalition convoy merchant is revealed and identified at the start of the mission; locate that contact on the tactical map and identify all other contacts before firing. Expect coastal Cross Slot surveillance radar coverage and local short-range SA-8 point defence along the Fujian coast.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The estimated hostile surface-activity outline covers initial Chinese surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. Neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>

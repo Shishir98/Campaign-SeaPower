@@ -523,7 +523,7 @@ class CampaignValidationTests(unittest.TestCase):
             4: Counter({("plaaf_kj100a", "Recon"): 1}),
             5: Counter({("plaaf_kj100a", "Recon"): 1}),
             6: Counter({("plaaf_kj100a", "Recon"): 1}),
-            7: Counter(),
+            7: Counter({("wp_tu-142m", "ASW"): 1}),
             8: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             9: Counter({("plaaf_kj100a", "Recon"): 1}),
             10: Counter({("plaaf_kj100a", "Recon"): 1}),
@@ -532,7 +532,6 @@ class CampaignValidationTests(unittest.TestCase):
             4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2}),
             5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2}),
             6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2}),
-            7: Counter({("wp_tu-142m", "ASW"): 1}),
             9: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2}),
             10: Counter({
                 ("pla_j-7c", "Strike"): 2,
@@ -1165,16 +1164,28 @@ class CampaignValidationTests(unittest.TestCase):
         campaign.check_air_operations(m04_path, bad_count, None, r_count)
         self.assertTrue(any("NumberOfCivilianRoutes=99" in e for e in r_count.errors))
 
-        # 4. Non-ASW aircraft in submarine-only Mission 7 CivilianRoute must fail
+        # 4. Disallowed enemy airbase or VeryLarge aircraft on airfield_small_1 must fail
         m07_path = MISSIONS / "07 Northern Intercept.ini"
         m07 = campaign.parse_ini(m07_path, campaign.Report())
         bad_m07 = deepcopy(m07)
-        bad_m07["CivilianRoute1"]["AllowedUnits"] = "pla_j-7c"
-        bad_m07["CivilianRoute1"]["AllowedLoadouts"] = "AirToAir"
+        bad_m07["Taskforce2LandUnit6"] = {
+            "Type": campaign.ENEMY_AIRBASE_TYPE,
+            "VariantReference": "Variant3",
+            "Nation": "China",
+            "GeoPosition": "36.118,120.415,grounded",
+            "CustomAirGroup": "True",
+            "FlightDeckAIDisabled": "True",
+            "wp_tu-142m": "Squadron1,1",
+        }
         r_m07 = campaign.Report()
-        campaign.check_air_operations(m07_path, bad_m07, None, r_m07)
-        self.assertTrue(any("submarine-only CivilianRoute must launch ASW aircraft only" in e for e in r_m07.errors))
-        self.assertTrue(any("ASW CivilianRoute must use ASW loadouts" in e for e in r_m07.errors))
+        campaign.check_coastal_defense(7, m07_path, bad_m07, {}, r_m07)
+        self.assertTrue(any("enemy airbase land units are not allowed" in e for e in r_m07.errors))
+
+        bad_vlarge = deepcopy(m04)
+        bad_vlarge["Taskforce2LandUnit5"]["wp_tu-142m"] = "Squadron1,1"
+        r_vlarge = campaign.Report()
+        campaign.check_coastal_defense(4, m04_path, bad_vlarge, {}, r_vlarge)
+        self.assertTrue(any("Size=VeryLarge aircraft 'wp_tu-142m' cannot operate from airfield_small_1" in e for e in r_vlarge.errors))
 
         # 5. Disallowed enemy airbase in Mission 8 must fail
         m08_path = MISSIONS / "08 Airfield Watch.ini"
@@ -1191,6 +1202,73 @@ class CampaignValidationTests(unittest.TestCase):
         r_m08 = campaign.Report()
         campaign.check_coastal_defense(8, m08_path, bad_m08, {}, r_m08)
         self.assertTrue(any("enemy airbase land units are not allowed" in e for e in r_m08.errors))
+
+    def test_campaign_structure_requires_file_header_and_mission_type(self):
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        r_ok = campaign.Report()
+        campaign.check_campaign_structure(camp, r_ok)
+        self.assertEqual(r_ok.errors, [])
+
+        bad_file = deepcopy(camp)
+        del bad_file["File"]
+        r_file = campaign.Report()
+        campaign.check_campaign_structure(bad_file, r_file)
+        self.assertTrue(any("missing [File] section" in e for e in r_file.errors))
+
+        bad_type = deepcopy(camp)
+        del bad_type["Mission5"]["Type"]
+        r_type = campaign.Report()
+        campaign.check_campaign_structure(bad_type, r_type)
+        self.assertTrue(any("[Mission5]: expected Type=Mission" in e for e in r_type.errors))
+
+    def test_civilian_route_syntax_and_geometry_regressions(self):
+        m04_path = MISSIONS / "04 Island Screen.ini"
+        m04 = campaign.parse_ini(m04_path, campaign.Report())
+
+        # Scalar SpawnInterval must fail
+        bad_interval = deepcopy(m04)
+        bad_interval["CivilianRoute1"]["SpawnInterval"] = "1"
+        r_int = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_interval, None, r_int)
+        self.assertTrue(any("SpawnInterval must be a positive min,max pair" in e for e in r_int.errors))
+
+        # Out-of-bounds EnableWeaponsAtWaypoint must fail
+        bad_wp_idx = deepcopy(m04)
+        bad_wp_idx["CivilianRoute1"]["EnableWeaponsAtWaypoint"] = "4"
+        r_wp = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_wp_idx, None, r_wp)
+        self.assertTrue(any("EnableWeaponsAtWaypoint='4' must be within 1..3" in e for e in r_wp.errors))
+
+        # |Loop on CivilianRoute must fail
+        bad_loop = deepcopy(m04)
+        bad_loop["CivilianRoute1"]["Waypoints"] += "|Loop"
+        r_loop = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_loop, None, r_loop)
+        self.assertTrue(any("CivilianRoute must not use |Loop" in e for e in r_loop.errors))
+
+        # WP1 climb-out too far from airfield (>40 NM) must fail
+        bad_climb = deepcopy(m04)
+        wps = bad_climb["CivilianRoute1"]["Waypoints"].split("|")
+        wps[0] = "90.00,15000,-10.00"
+        bad_climb["CivilianRoute1"]["Waypoints"] = "|".join(wps)
+        r_climb = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_climb, None, r_climb)
+        self.assertTrue(any("WP1 climb-out distance" in e for e in r_climb.errors))
+
+        # Low-altitude climb-out over airfield terrain must fail when terrain is supplied
+        terrain = campaign.load_lowres_terrain(
+            ROOT.parent / "original" / "terrain" / "data" / "lowres.raw", campaign.Report()
+        )
+        if terrain is not None:
+            bad_terr = deepcopy(m04)
+            wps = bad_terr["CivilianRoute1"]["Waypoints"].split("|")
+            fields = wps[0].split(",")
+            fields[1] = "100"
+            wps[0] = ",".join(fields)
+            bad_terr["CivilianRoute1"]["Waypoints"] = "|".join(wps)
+            r_terr = campaign.Report()
+            campaign.check_air_operations(m04_path, bad_terr, terrain, r_terr)
+            self.assertTrue(any("air-wave route lacks terrain clearance" in e for e in r_terr.errors))
 
 
 if __name__ == "__main__":

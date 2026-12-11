@@ -11,9 +11,8 @@
     <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
     <LineBreak/>All hostile surface ships are required kills. Enemy aircraft and land units are optional kills.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Airbase preparation is configured at Clark (assumed coalition access); aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>The radar's configured 80 km maximum does not verify detection or cueing; its position is not an exact historical battery claim. Map outlines labelled Estimated are planning aids, not exact positions or confirmed detection/range boundaries. The mission fails if all coalition surface vessels are destroyed.
+    <LineBreak/>Airbase preparation is configured at Clark. Identify contacts carefully before engaging; neutral merchant traffic, fishing vessels, and whale pods operate in the sector. The mission fails if all coalition surface vessels are destroyed.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The estimated hostile surface-activity outline covers initial Chinese surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. Clark is a point reference only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
