@@ -54,6 +54,9 @@ COASTAL_DEFENSE_EXPECTATIONS: dict[
     ),
     5: (
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.175, 80 * 0.5399568),
+        ("wp_asc_rubezh", "Variant1", "China", 30.055, 122.235, 50.0),
+        ("wp_sam_site_sa-2", "Variant1", "China", 29.975, 122.275, 27.0),
+        ("wp_sa-8_launcher", "Variant1", "China", 30.030, 122.260, None),
     ),
     6: (
         ("wp_cross_slot", "Variant1", "China", 20.025, 110.225, 80 * 0.5399568),
@@ -86,6 +89,22 @@ COASTAL_DEFENSE_EXPECTATIONS: dict[
         ("wp_sa-8_launcher", "Variant1", "China", 30.030, 122.260, None),
     ),
 }
+ENEMY_AIRBASE_MISSIONS = {4, 5, 6, 7, 9, 10}
+ENEMY_AIRBASE_EXPECTATIONS: dict[int, tuple[str, str, str, float, float]] = {
+    4: ("airfield_small_1", "Variant3", "China", 36.118, 120.415),
+    5: ("airfield_small_1", "Variant3", "China", 30.035, 122.250),
+    6: ("airfield_small_1", "Variant3", "China", 20.015, 110.250),
+    7: ("airfield_small_1", "Variant3", "China", 36.118, 120.415),
+    9: ("airfield_small_1", "Variant3", "China", 26.070, 119.475),
+    10: ("airfield_small_1", "Variant3", "China", 30.035, 122.250),
+}
+MILITARY_CIVROUTE_AIRCRAFT = {
+    "pla_j-7c",
+    "pla_h-6d",
+    "plaaf_j-10a",
+    "wp_tu-142m",
+}
+FIGHTER_COVER_TYPES = {"pla_j-7c", "plaaf_j-10a"}
 POST_2005_COASTAL_ASSETS = {"pla_yj-62_tel"}
 RADAR_EQUIPPED_COASTAL_ASSETS = {
     "wp_cross_slot",
@@ -99,6 +118,7 @@ SOVIET_VARIANT_COASTAL_PROXIES = {
     "wp_sa-8_launcher",
 }
 SA8_MAX_LAUNCH_RANGE_NM = 5.4
+ENEMY_AIRBASE_TYPE = "airfield_small_1"
 MISSION_DIFFICULTY_EXPECTATIONS = {
     1: 3,
     2: 3,
@@ -1784,7 +1804,12 @@ def check_air_operations(
             (name, values) for name, values in sections.items()
             if re.fullmatch(r"Taskforce2(?:Aircraft|Helicopter)\d+", name)
         ]
-        if not enemy_air:
+        civ_routes = sorted(
+            ((name, values) for name, values in sections.items()
+             if re.fullmatch(r"CivilianRoute\d+", name)),
+            key=lambda item: int(re.search(r"\d+$", item[0]).group()),
+        )
+        if not enemy_air and not civ_routes:
             report.error(f"{mission_path.name}: submarine-only mission requires hostile ASW air/helicopter patrols")
         for name, values in enemy_air:
             unit_type = values.get("Type", "").strip()
@@ -1803,6 +1828,12 @@ def check_air_operations(
                     report.error(
                         f"{mission_path.name} [{name}]: shipborne ASW helicopter must reference a valid HomeBase"
                     )
+        mission_number = as_int(mission_path.name[:2], 0)
+        if mission_number in ENEMY_AIRBASE_MISSIONS:
+            check_military_civilian_routes(
+                mission_path, sections, mission_number, anchor[0], map_lat, map_lon,
+                longitude_scale, terrain, report, asw_only=True,
+            )
         return
 
     player_aircraft = [
@@ -2009,6 +2040,13 @@ def check_air_operations(
                     "hostile surface or coastal air-defense host"
                 )
 
+    if mission_number in ENEMY_AIRBASE_MISSIONS:
+        check_military_civilian_routes(
+            mission_path, sections, mission_number, anchor[0], map_lat, map_lon,
+            longitude_scale, terrain, report, asw_only=False,
+        )
+        return
+
     waves = [(values.get("Condition_Condition1_Time", ""),
               [unit.strip() for unit in values.get("Action_Units", "").split(",")
                if unit.strip()])
@@ -2037,7 +2075,7 @@ def check_air_operations(
         activated.extend(flight)
         if any(staged[name].get("Type") == "pla_h-6d"
                and staged[name].get("LoadoutVariant") == "AntiShip" for name in flight):
-            if not any(staged[name].get("Type") in {"pla_j-7c", "plaaf_j-10a"}
+            if not any(staged[name].get("Type") in FIGHTER_COVER_TYPES
                        for name in flight):
                 report.error(f"{mission_path.name}: anti-ship bomber wave lacks fighter cover")
         for name in flight:
@@ -2070,6 +2108,136 @@ def check_air_operations(
             or not any(abs((a - b + 180) % 360 - 180) >= 30
                        for i, a in enumerate(bearings) for b in bearings[i + 1:])):
         report.error(f"{mission_path.name}: air waves require separated bearings and multiple altitude profiles")
+
+
+def check_military_civilian_routes(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    mission_number: int,
+    anchor: tuple[float, float],
+    map_lat: float,
+    map_lon: float,
+    longitude_scale: float,
+    terrain: bytes | None,
+    report: Report,
+    *,
+    asw_only: bool,
+) -> None:
+    routes = sorted(
+        ((name, values) for name, values in sections.items()
+         if re.fullmatch(r"CivilianRoute\d+", name)),
+        key=lambda item: int(re.search(r"\d+$", item[0]).group()),
+    )
+    declared = as_int(sections.get("Mission", {}).get("NumberOfCivilianRoutes"), -1)
+    if declared != len(routes):
+        report.error(
+            f"{mission_path.name}: NumberOfCivilianRoutes={declared}, but found {len(routes)} routes"
+        )
+    if not routes:
+        report.error(f"{mission_path.name}: enemy airbase missions require military CivilianRoutes")
+        return
+
+    airbases = [
+        name for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+        and values.get("Type") == ENEMY_AIRBASE_TYPE
+    ]
+    if len(airbases) != 1:
+        report.error(f"{mission_path.name}: expected one enemy airbase for CivilianRoutes")
+        return
+    airbase_name = airbases[0]
+    airbase = sections[airbase_name]
+    stock = parse_custom_air_group_counts(airbase)
+    demanded: dict[str, int] = {}
+    by_time: dict[int, list[tuple[str, dict[str, str]]]] = defaultdict(list)
+    bearings: list[float] = []
+    altitudes: set[float] = set()
+
+    for name, values in routes:
+        location = f"{mission_path.name} [{name}]"
+        if values.get("Taskforce") != "Taskforce2":
+            report.error(f"{location}: military CivilianRoute must use Taskforce2")
+        if values.get("UnitType") != "Aircraft":
+            report.error(f"{location}: UnitType must be Aircraft")
+        if values.get("SpawnFrom") != airbase_name or values.get("DespawnAt") != airbase_name:
+            report.error(f"{location}: SpawnFrom/DespawnAt must reference {airbase_name}")
+        allowed = [item.strip() for item in values.get("AllowedUnits", "").split(",") if item.strip()]
+        if not allowed or any(unit not in MILITARY_CIVROUTE_AIRCRAFT for unit in allowed):
+            report.error(f"{location}: AllowedUnits must be military combat/ASW types only")
+        if asw_only and any(unit not in ASW_AIRCRAFT_TYPES for unit in allowed):
+            report.error(f"{location}: submarine-only CivilianRoute must launch ASW aircraft only")
+        loadouts = [item.strip() for item in values.get("AllowedLoadouts", "").split(",") if item.strip()]
+        if asw_only and not all(loadout.startswith("ASW") for loadout in loadouts):
+            report.error(f"{location}: ASW CivilianRoute must use ASW loadouts")
+        max_units = as_int(values.get("MaxUnits"), 0)
+        if max_units <= 0:
+            report.error(f"{location}: MaxUnits must be positive")
+        for unit in allowed:
+            demanded[unit] = demanded.get(unit, 0) + max_units
+        start_time = as_int(values.get("StartTime"), -1)
+        if start_time < 0:
+            report.error(f"{location}: StartTime must be non-negative")
+        by_time.setdefault(start_time, []).append((name, values))
+        points = nm_positions(values.get("Waypoints", ""))
+        if len(points) < 2:
+            report.error(f"{location}: CivilianRoute needs at least two waypoints")
+            continue
+        fields = values.get("Waypoints", "").split("|")[0].split(",")
+        altitude = as_float(fields[1]) if len(fields) >= 3 else None
+        if altitude is None:
+            report.error(f"{location}: first waypoint needs an altitude")
+            continue
+        altitudes.add(altitude)
+        bearings.append(
+            math.degrees(math.atan2(points[0][0] - anchor[0], points[0][1] - anchor[1])) % 360
+        )
+        if math.dist(points[1], anchor) >= math.dist(points[0], anchor):
+            report.error(f"{location}: air-wave route does not approach the player")
+        if terrain is not None:
+            samples = max(1, math.ceil(math.dist(points[0], points[1]) / 2))
+            for step in range(samples + 1):
+                fraction = step / samples
+                east = points[0][0] + (points[1][0] - points[0][0]) * fraction
+                north = points[0][1] + (points[1][1] - points[0][1]) * fraction
+                elevation = lowres_elevation(terrain, map_lat + north / 60, map_lon + east / longitude_scale)
+                if elevation is None or altitude < elevation * 3.28084 + 1000:
+                    report.error(f"{location}: air-wave route lacks terrain clearance")
+                    break
+
+    for unit_type, count in demanded.items():
+        if stock.get(unit_type, 0) < count:
+            report.error(
+                f"{mission_path.name}: airbase CustomAirGroup understocks {unit_type} "
+                f"(need {count}, have {stock.get(unit_type, 0)})"
+            )
+
+    if not asw_only:
+        times = sorted(by_time)
+        if len(times) < 2:
+            report.error(f"{mission_path.name}: airbase CivilianRoutes need at least two distinct StartTimes")
+        for start_time, group in by_time.items():
+            total = sum(as_int(values.get("MaxUnits"), 0) for _, values in group)
+            if total < 2:
+                report.error(
+                    f"{mission_path.name}: CivilianRoute wave at t={start_time} must launch at least two aircraft"
+                )
+            has_bomber = any(
+                "pla_h-6d" in values.get("AllowedUnits", "")
+                and "AntiShip" in values.get("AllowedLoadouts", "")
+                for _, values in group
+            )
+            has_fighter = any(
+                any(fighter in values.get("AllowedUnits", "") for fighter in FIGHTER_COVER_TYPES)
+                for _, values in group
+            )
+            if has_bomber and not has_fighter:
+                report.error(f"{mission_path.name}: anti-ship bomber CivilianRoute wave lacks fighter cover")
+        if (len(altitudes) < 2 or len(bearings) < 2
+                or not any(abs((a - b + 180) % 360 - 180) >= 30
+                           for i, a in enumerate(bearings) for b in bearings[i + 1:])):
+            report.error(
+                f"{mission_path.name}: air waves require separated bearings and multiple altitude profiles"
+            )
 
 
 def check_waypoint_commands_and_heading(
@@ -2449,6 +2617,29 @@ def check_surface_terrain(
             )
 
 
+def parse_custom_air_group_counts(values: dict[str, str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for key, raw in values.items():
+        if key in {
+            "Type", "VariantReference", "FlightDeckAIDisabled", "UnlimitedFuel", "Stores",
+            "CrewSkill", "Morale", "GeoPosition", "Nation", "Heading", "CustomAirGroup",
+            "FlightDeck_AmmoCapacity", "MissionType", "WeaponStatus", "RadarsActive",
+            "Damage", "RelativePositionInNM",
+        }:
+            continue
+        # CustomAirGroup stock lines look like pla_j-7c=Squadron1,6
+        total = 0
+        for chunk in raw.split("|"):
+            parts = [item.strip() for item in chunk.split(",") if item.strip()]
+            if len(parts) >= 2 and parts[-1].isdigit():
+                total += int(parts[-1])
+            elif len(parts) == 1 and parts[0].isdigit():
+                total += int(parts[0])
+        if total:
+            counts[key] = counts.get(key, 0) + total
+    return counts
+
+
 def check_coastal_defense(
     mission_number: int,
     mission_path: Path,
@@ -2464,10 +2655,28 @@ def check_coastal_defense(
         ),
         key=lambda name: int(name.rsplit("LandUnit", 1)[1]),
     )
-    if len(enemy_land) != len(expected_units):
+    coastal_land = [
+        name for name in enemy_land
+        if sections[name].get("Type", "") != ENEMY_AIRBASE_TYPE
+    ]
+    airbase_land = [
+        name for name in enemy_land
+        if sections[name].get("Type", "") == ENEMY_AIRBASE_TYPE
+    ]
+    if len(coastal_land) != len(expected_units):
         report.error(
             f"{mission_path.name}: expected {len(expected_units)} enemy coastal land units, "
-            f"found {len(enemy_land)}"
+            f"found {len(coastal_land)}"
+        )
+    expected_airbase = ENEMY_AIRBASE_EXPECTATIONS.get(mission_number)
+    if mission_number in ENEMY_AIRBASE_MISSIONS:
+        if len(airbase_land) != 1:
+            report.error(
+                f"{mission_path.name}: expected one enemy airbase land unit, found {len(airbase_land)}"
+            )
+    elif airbase_land:
+        report.error(
+            f"{mission_path.name}: enemy airbase land units are not allowed in this mission"
         )
     if any(
         sections[name].get("Type", "") in POST_2005_COASTAL_ASSETS
@@ -2549,6 +2758,41 @@ def check_coastal_defense(
             report.error(
                 f"{location}: base-game {reference} is not indexed with Nation={nation}"
             )
+
+    if expected_airbase and airbase_land:
+        unit_id, reference, nation, expected_lat, expected_lon = expected_airbase
+        section_name = airbase_land[0]
+        values = sections[section_name]
+        location = f"{mission_path.name} [{section_name}]"
+        if values.get("Type") != unit_id:
+            report.error(f"{location}: expected enemy airbase type {unit_id}")
+        if values.get("VariantReference") != reference:
+            report.error(f"{location}: expected {reference} for enemy airbase")
+        if values.get("Nation") != nation:
+            report.error(f"{location}: expected Nation={nation} for enemy airbase")
+        if values.get("CustomAirGroup", "").casefold() != "true":
+            report.error(f"{location}: enemy airbase must set CustomAirGroup=True")
+        if values.get("FlightDeckAIDisabled", "").casefold() != "true":
+            report.error(f"{location}: enemy airbase must set FlightDeckAIDisabled=True")
+        position = values.get("GeoPosition", "").split(",")
+        if len(position) >= 3:
+            latitude, longitude = as_float(position[0]), as_float(position[1])
+            if latitude is None or longitude is None:
+                report.error(f"{location}: invalid enemy airbase GeoPosition")
+            else:
+                if abs(latitude - expected_lat) > 0.005 or abs(longitude - expected_lon) > 0.005:
+                    report.error(
+                        f"{location}: expected enemy airbase at {expected_lat},{expected_lon}, "
+                        f"found {latitude},{longitude}"
+                    )
+                if position[2].strip().casefold() != "grounded":
+                    report.error(f"{location}: enemy airbase must use grounded GeoPosition")
+                protected_sites.append((section_name, latitude, longitude))
+        stock = parse_custom_air_group_counts(values)
+        if any(unit_type not in MILITARY_CIVROUTE_AIRCRAFT for unit_type in stock):
+            report.error(f"{location}: CustomAirGroup may only stock military combat/ASW aircraft")
+        if not stock:
+            report.error(f"{location}: enemy airbase CustomAirGroup has no aircraft stock")
 
     if shorad_sites:
         for site_name, site_lat, site_lon in protected_sites:
@@ -2768,6 +3012,18 @@ def check_roster(
                 actual_air.add((unit_id, reference))
             elif section_name.startswith("Taskforce2LandUnit"):
                 actual_land[number].add((unit_id, reference))
+                if values.get("Type") == ENEMY_AIRBASE_TYPE:
+                    for air_type in parse_custom_air_group_counts(values):
+                        actual_air.add((air_type, "Squadron1"))
+        for route_name, route_values in sections.items():
+            if not re.fullmatch(r"CivilianRoute\d+", route_name):
+                continue
+            for air_type in [
+                item.strip()
+                for item in route_values.get("AllowedUnits", "").split(",")
+                if item.strip()
+            ]:
+                actual_air.add((air_type, "Squadron1"))
 
     def declared(section_name: str) -> set[tuple[str, str]]:
         result: set[tuple[str, str]] = set()
@@ -2798,13 +3054,21 @@ def check_roster(
         1: {"pla_j-7c": 4, "plaaf_kj100a": 1},
         2: {"pla_j-7c": 6, "plaaf_kj100a": 1},
         3: {},
-        4: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_kj100a": 1},
-        5: {"pla_j-7c": 4, "plaaf_kj100a": 1},
-        6: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_kj100a": 1},
-        7: {"wp_tu-142m": 1},
+        4: {"plaaf_kj100a": 1},
+        5: {"plaaf_kj100a": 1},
+        6: {"plaaf_kj100a": 1},
+        7: {},
         8: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
-        9: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
-        10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4, "plaaf_kj100a": 1},
+        9: {"plaaf_kj100a": 1},
+        10: {"plaaf_kj100a": 1},
+    }
+    expected_airbase_stock = {
+        4: {"pla_j-7c": 6, "pla_h-6d": 2},
+        5: {"pla_j-7c": 4},
+        6: {"pla_j-7c": 4, "pla_h-6d": 2},
+        7: {"wp_tu-142m": 1},
+        9: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_j-10a": 2},
+        10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4},
     }
     expected_helicopter_counts = {
         3: {"wp_ka-27": 1},
@@ -2831,6 +3095,21 @@ def check_roster(
                 f"mission {number}: enemy helicopter composition does not match the authored plan "
                 f"(expected={expected_helicopter_counts.get(number, {})}, actual={actual_helo_counts})"
             )
+        if number in expected_airbase_stock:
+            airbase = next(
+                (
+                    values for name, values in sections.items()
+                    if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                    and values.get("Type") == ENEMY_AIRBASE_TYPE
+                ),
+                None,
+            )
+            stock = parse_custom_air_group_counts(airbase) if airbase else {}
+            if stock != expected_airbase_stock[number]:
+                report.error(
+                    f"mission {number}: enemy airbase CustomAirGroup stock mismatch "
+                    f"(expected={expected_airbase_stock[number]}, actual={stock})"
+                )
 
 
 def main() -> int:
