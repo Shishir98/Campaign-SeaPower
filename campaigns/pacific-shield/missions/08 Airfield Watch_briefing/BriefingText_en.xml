@@ -4,16 +4,15 @@
     PACIFIC SHIELD - 8. AIRFIELD WATCH
     <LineBreak/>1 November 2005
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>A PLAN surface group and finite pre-positioned aircraft threaten Kadena and the southern Ryukyu approaches. The operating area stretches west and south of Okinawa; Kadena is represented as a real mission land-unit asset and remains a protected objective.
-    <LineBreak/>A Sovremenny and Jianghu II approach from the west first. The 052B escorts a separate southern axis; the Slava remains in the rear group.
+    <LineBreak/>A PLAN and Soviet-aligned surface group, two forward-deployed submarines (a Chinese Han-class SSN and a Soviet Kilo-class SSK), shipborne Ka-27 and Ka-28 ASW helicopters, and finite pre-positioned aircraft threaten Kadena and the southern Ryukyu approaches. Enemy escorts cycle active sonar and towed arrays, and whale pods add passive-sonar contacts. The operating area stretches west and south of Okinawa; Kadena is represented as a real mission land-unit asset and remains a protected objective.
+    <LineBreak/>A Sovremenny and Jianghu II approach from the west first. The 052B escorts a separate southern axis; the Slava remains in the rear group while the Han and Kilo submarines patrol forward axes.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Destroy all hostile surface ships and protect the airbase. Its destruction fails the mission. Kadena is configured for player airbase preparation; preparation, launch and recovery are unverified and not required for victory.
-    <LineBreak/>The threat groups may approach from different sides of the island chain. Enemy reconnaissance and finite staged air waves are present; detection and cueing remain unverified. The marked deployment area is recommended, not enforced by campaign restrictions.
-    <LineBreak/>All hostile surface ships are required kills. Enemy aircraft and land units are optional kills.
+    <LineBreak/>Destroy all hostile surface ships and both hostile submarines and protect Kadena airbase. Its destruction fails the mission.
+    <LineBreak/>The threat groups may approach from different sides of the island chain. Enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
+    <LineBreak/>All hostile surface ships and both hostile submarines (Han and Kilo) are required kills. Enemy aircraft and land units are optional kills.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>Deploy within the marked area. Ship-deployment and facility-point labels are references only; estimated ship spreads do not depict weapon range. The mission fails if all coalition surface vessels are destroyed.
+    <LineBreak/>Airbase preparation is configured at Kadena. Deploy within the marked area and watch both the western and southern approach axes. The mission fails if Kadena airbase or all coalition surface vessels are destroyed.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The estimated hostile surface-activity outline covers initial Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. No hostile mainland coastal batteries are present in this sector. Kadena is a point reference only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
