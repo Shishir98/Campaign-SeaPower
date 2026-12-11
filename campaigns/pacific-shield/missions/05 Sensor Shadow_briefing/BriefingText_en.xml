@@ -4,16 +4,15 @@
     PACIFIC SHIELD - 5. SENSOR SHADOW
     <LineBreak/>20 October 2005
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>A PLAN surface patrol is near the Zhoushan approaches. A base-game Cross Slot surface-surveillance radar is placed at a notional Chinese coastal site; its file lists an 80 km maximum surface-search range, but in-game detection and cueing are unverified.
-    <LineBreak/>The opening contact is a moving coastal column: two 053H3 frigates lead, with the 052B trailing. Soviet ships approach from a deeper second echelon.
+    <LineBreak/>A PLAN surface patrol is near the Zhoushan approaches, screened forward by a quiet Soviet Kilo-class diesel-electric submarine and shipborne Ka-27 and Ka-28 ASW helicopter patrols while enemy escorts cycle active sonar and towed arrays. Whale pods in the approaches add passive-sonar clutter. A notional coastal-defence group protects a PLAN airfield: Cross Slot radar, a Soviet 4K51 Rubezh coastal missile proxy, a Soviet SA-2/HQ-2 gameplay proxy and a Soviet SA-8 short-range SAM proxy.
+    <LineBreak/>The opening contact is a moving coastal column: two 053H3 frigates lead, with the 052B trailing. Soviet ships approach from a deeper second echelon while the Kilo submarine patrols forward approaches.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Find and destroy all hostile surface ships. The radar is not a SAM or coastal missile battery, and no automatic cueing effect is assumed.
-    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and finite staged air waves are present. The marked deployment area is recommended, not enforced by campaign restrictions.
-    <LineBreak/>All hostile surface ships are required kills. Enemy aircraft and land units are optional kills.
+    <LineBreak/>Find and destroy all hostile surface ships and the Kilo submarine. Enemy combat aircraft launch as finite military sorties from the protected airfield; land units and aircraft are optional kills.
+    <LineBreak/>Begin offshore and approach the action; enemy reconnaissance and airfield-launched sorties are present. The marked deployment area is recommended, not enforced by campaign restrictions.
+    <LineBreak/>All hostile surface ships and the Kilo submarine are required kills. Enemy aircraft and land units are optional kills.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Airbase preparation is configured at Kadena; aircraft availability, range, launch and recovery require in-game verification.
-    <LineBreak/>Deploy within the marked area. Ship-spread and sensor-range outlines labelled Estimated are planning aids, not exact positions or confirmed detection boundaries. Enemy aircraft are finite pre-positioned flights; the mission fails if all coalition surface vessels are destroyed.
+    <LineBreak/>Airbase preparation is configured at Kadena. Deploy within the marked area and classify contacts carefully amid neutral shipping and whale pods. The mission fails if all coalition surface vessels are destroyed.
     <LineBreak/><LineBreak/>MAP ESTIMATES
-    <LineBreak/>Outlines labelled Estimated are map estimates, not engine-enforced engagement boundaries or guaranteed effective ranges. The estimated hostile surface-activity outline covers initial non-escort Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. The 4K51 Rubezh is a Soviet-definition coastal ASHM proxy with a 140 km Plank Shave search radar and 50 nm SS-N-2C file launch maximum (10 nm passive-IR seeker range). The SA-2 is a Soviet-definition proxy for HQ-2, and the SA-8 is a Soviet-definition short-range SHORAD proxy (5.4 nm file launch maximum, 44.4 km Pop Group search radar) for local coastal point defence. Shanghai, neutral Taipei and Kadena are point references only, with no facility-defense radius implied.
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. The estimated hostile surface-activity outline covers initial Chinese and Soviet-aligned surface groups; tactical radar, missile and air-defence range rings are omitted from the maps. Coastal defences include a Cross Slot radar, a 4K51 Rubezh coastal ASHM proxy, an SA-2/HQ-2 proxy, and an SA-8 SHORAD proxy protecting the Zhoushan PLAN airfield. Shanghai and Kadena are point references only, with no facility-defense radius implied.
   </TextBlock>
 </Grid>
