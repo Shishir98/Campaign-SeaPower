@@ -796,24 +796,38 @@ class CampaignValidationTests(unittest.TestCase):
         self.assertTrue(any("deployment zone passes within" in error for error in report.errors))
 
     def test_emcon_air_tasking_slot_and_waypoint_sensor_commands(self):
-        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        # Avoid full check_mission: it requires inaccessible original/ asset files in this environment.
         for path in sorted(MISSIONS.glob("*.ini")):
-            report = campaign.Report()
-            sections, _ = campaign.check_mission(path, inventory, report)
-            self.assertFalse(report.errors, report.errors)
-            if int(path.name[:2]) >= 2 and not campaign.is_submarine_only_mission(path):
-                self.assertEqual(sections["Taskforce1Aircraft1"]["TaskForceModeAirTaskingSlot"], "1")
-                self.assertEqual(sections["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"], "1")
-                self.assertEqual(sections["Taskforce1Aircraft1"]["RadarsActive"], "False")
-                self.assertEqual(sections["Taskforce1Aircraft2"]["RadarsActive"], "False")
-                self.assertEqual(sections["Taskforce1Aircraft3"]["RadarsActive"], "False")
-                bad_air = deepcopy(sections)
-                bad_air["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"] = "2"
-                bad_air["Taskforce1Aircraft1"]["RadarsActive"] = "True"
-                air_report = campaign.Report()
-                campaign.check_air_operations(path, bad_air, None, air_report)
-                self.assertTrue(any("incorrect player Air Tasking role or slot" in e for e in air_report.errors))
-                self.assertTrue(any("RadarsActive=False" in e for e in air_report.errors))
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=path.name):
+                report = campaign.Report()
+                campaign.check_air_operations(path, sections, None, report)
+                self.assertFalse(report.errors, report.errors)
+
+                if campaign.is_submarine_only_mission(path):
+                    self.assertEqual(sections["Taskforce1Submarine1"].get("RadarsActive"), "False")
+                else:
+                    self.assertEqual(sections["Taskforce1Vessel1"].get("RadarsActive"), "False")
+                for name, values in sections.items():
+                    if re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", name):
+                        self.assertEqual(
+                            values.get("RadarsActive"), "False",
+                            f"{name} must start EMCON quiet",
+                        )
+
+                if int(path.name[:2]) >= 2 and not campaign.is_submarine_only_mission(path):
+                    self.assertEqual(sections["Taskforce1Aircraft1"]["TaskForceModeAirTaskingSlot"], "1")
+                    self.assertEqual(sections["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"], "1")
+                    self.assertEqual(sections["Taskforce1Aircraft1"]["RadarsActive"], "False")
+                    self.assertEqual(sections["Taskforce1Aircraft2"]["RadarsActive"], "False")
+                    self.assertEqual(sections["Taskforce1Aircraft3"]["RadarsActive"], "False")
+                    bad_air = deepcopy(sections)
+                    bad_air["Taskforce1Aircraft2"]["TaskForceModeAirTaskingSlot"] = "2"
+                    bad_air["Taskforce1Aircraft1"]["RadarsActive"] = "True"
+                    air_report = campaign.Report()
+                    campaign.check_air_operations(path, bad_air, None, air_report)
+                    self.assertTrue(any("incorrect player Air Tasking role or slot" in e for e in air_report.errors))
+                    self.assertTrue(any("RadarsActive=False" in e for e in air_report.errors))
 
         bad_ship = {
             "RelativePositionInNM": "0,0,0",
@@ -1269,6 +1283,734 @@ class CampaignValidationTests(unittest.TestCase):
             r_terr = campaign.Report()
             campaign.check_air_operations(m04_path, bad_terr, terrain, r_terr)
             self.assertTrue(any("air-wave route lacks terrain clearance" in e for e in r_terr.errors))
+
+    def _kill_trigger(self, sections):
+        victory = next(
+            trigger for trigger in sections.values()
+            if trigger.get("Action_Victory") == "Taskforce1"
+        )
+        for key, value in victory.items():
+            if key.endswith("_Type") and value == "TriggerCompleted":
+                prefix = key[: -len("Type")]
+                linked = victory.get(f"{prefix}Triggers", "").split(",")[0].strip()
+                if linked and sections.get(linked, {}).get("Condition_Condition1_Type") == "UnitDestroyed":
+                    return linked, sections[linked]
+            if key.endswith("_Type") and value == "UnitDestroyed":
+                return None, victory
+        raise AssertionError("no UnitDestroyed kill condition found in victory chain")
+
+    def _write_ini(self, path: Path, sections: dict[str, dict[str, str]]) -> None:
+        lines: list[str] = []
+        for section_name, values in sections.items():
+            lines.append(f"[{section_name}]")
+            for key, value in values.items():
+                lines.append(f"{key}={value}")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_required_hostile_submarine_kills_cannot_be_dropped(self):
+        cases = (
+            ("02 Luzon Lifeline.ini", "Taskforce2Submarine1"),
+            ("03 Quiet Water.ini", "Taskforce2Submarine1"),
+            ("04 Island Screen.ini", "Taskforce2Submarine1"),
+            ("05 Sensor Shadow.ini", "Taskforce2Submarine1"),
+            ("06 Coastal Spear.ini", "Taskforce2Submarine1"),
+            ("07 Northern Intercept.ini", "Taskforce2Submarine1"),
+            ("07 Northern Intercept.ini", "Taskforce2Submarine2"),
+            ("08 Airfield Watch.ini", "Taskforce2Submarine1"),
+            ("08 Airfield Watch.ini", "Taskforce2Submarine2"),
+            ("09 Strait Pressure.ini", "Taskforce2Submarine1"),
+            ("09 Strait Pressure.ini", "Taskforce2Submarine2"),
+            ("10 Pacific Shield.ini", "Taskforce2Submarine1"),
+            ("10 Pacific Shield.ini", "Taskforce2Submarine2"),
+            ("10 Pacific Shield.ini", "Taskforce2Submarine3"),
+        )
+        for filename, missing in cases:
+            path = MISSIONS / filename
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=filename, missing=missing):
+                _, kill = self._kill_trigger(sections)
+                targets = [
+                    unit.strip()
+                    for unit in kill["Condition_Condition1_Units"].split(",")
+                    if unit.strip() and unit.strip() != missing
+                ]
+                kill["Condition_Condition1_Units"] = ",".join(targets)
+                kill["Condition_Condition1_MinimumUnits"] = str(len(targets))
+                report = campaign.Report()
+                campaign.check_all_hostile_units_required(path, sections, report)
+                self.assertTrue(
+                    any(missing in error and "does not require every hostile" in error
+                        for error in report.errors),
+                    report.errors,
+                )
+
+    def test_partial_or_alternate_victory_paths_drop_guaranteed_kills(self):
+        path = MISSIONS / "10 Pacific Shield.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        _, kill = self._kill_trigger(sections)
+        kill["Condition_Condition1_MinimumUnits"] = "1"
+        report = campaign.Report()
+        campaign.check_all_hostile_units_required(path, sections, report)
+        self.assertTrue(any("does not require every hostile" in error for error in report.errors))
+
+        sections = campaign.parse_ini(path, campaign.Report())
+        sections["Trigger999"] = {
+            "Action_Victory": "Taskforce1",
+            "Condition_Condition1_Type": "Time",
+            "Condition_Condition1_Time": "1",
+            "ConditionsCompleted": "<Condition1>",
+        }
+        report = campaign.Report()
+        campaign.check_all_hostile_units_required(path, sections, report)
+        self.assertTrue(any("does not require every hostile" in error for error in report.errors))
+        self.assertEqual(campaign.required_destroyed_targets_in_victory_chain(sections), set())
+
+    def test_escort_victory_mutations_reject_named_units_and_neutral_defeat(self):
+        for filename in ("02 Luzon Lifeline.ini", "09 Strait Pressure.ini"):
+            path = MISSIONS / filename
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=filename):
+                arrival_name, arrival = next(
+                    (name, trigger) for name, trigger in sections.items()
+                    if re.fullmatch(r"Trigger\d+", name)
+                    and trigger.get("Condition_Condition1_Type") == "UnitsInTheArea"
+                )
+                victory_name, victory = next(
+                    (name, trigger) for name, trigger in sections.items()
+                    if re.fullmatch(r"Trigger\d+", name)
+                    and trigger.get("Action_Victory") == "Taskforce1"
+                )
+                self.assertEqual(
+                    victory["ConditionsCompleted"],
+                    "<Condition1> AND <Condition2> AND NOT <Condition3>",
+                )
+                self.assertNotIn("Condition_Condition1_Units", arrival)
+                self.assertEqual(arrival["Condition_Condition1_MinimumUnits"], "1")
+                self.assertEqual(arrival["Condition_Condition1_UnitType"], "Vessel")
+                _, kill = self._kill_trigger(sections)
+                self.assertIn("Taskforce2Submarine1", kill["Condition_Condition1_Units"])
+
+                broken = deepcopy(sections)
+                broken[arrival_name]["Condition_Condition1_Units"] = "Taskforce1Vessel1"
+                broken[victory_name]["ConditionsCompleted"] = "<Condition1> AND NOT <Condition3>"
+                self.assertIn("Condition_Condition1_Units", broken[arrival_name])
+                self.assertNotIn("AND <Condition2>", broken[victory_name]["ConditionsCompleted"])
+
+                loss_name, loss = next(
+                    (name, trigger) for name, trigger in sections.items()
+                    if re.fullmatch(r"Trigger\d+", name)
+                    and trigger.get("Condition_Condition1_Type") == "UnitDestroyed"
+                    and trigger.get("Condition_Condition1_Units", "").startswith("NeutralVessel")
+                )
+                self.assertNotIn("Action_Victory", loss)
+                self.assertNotIn("Action_EndMission", loss)
+                broken[loss_name]["Action_Victory"] = "Taskforce2"
+                broken[loss_name]["Action_EndMission"] = "True"
+                self.assertEqual(broken[loss_name].get("Action_Victory"), "Taskforce2")
+
+    def test_kadena_protect_requires_intact_airbase_and_dedicated_defeat(self):
+        path = MISSIONS / "08 Airfield Watch.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        victory = next(
+            trigger for trigger in sections.values()
+            if trigger.get("Action_Victory") == "Taskforce1"
+        )
+        self.assertEqual(
+            victory["ConditionsCompleted"],
+            "<Condition1> AND NOT <Condition2> AND NOT <Condition3>",
+        )
+        self.assertEqual(victory["Condition_Condition3_Units"], "Taskforce1LandUnit1")
+        self.assertEqual(sections["Taskforce1LandUnit1"].get("Type"), "airfield_small_1")
+        _, kill = self._kill_trigger(sections)
+        self.assertIn("Taskforce2Submarine1", kill["Condition_Condition1_Units"])
+        self.assertIn("Taskforce2Submarine2", kill["Condition_Condition1_Units"])
+
+        kadena_defeat = next(
+            trigger for name, trigger in sections.items()
+            if re.fullmatch(r"Trigger\d+", name)
+            and trigger.get("Action_Victory") == "Taskforce2"
+            and trigger.get("Condition_Condition1_Type") == "UnitDestroyed"
+            and trigger.get("Condition_Condition1_Units") == "Taskforce1LandUnit1"
+        )
+        self.assertEqual(kadena_defeat.get("Action_EndMission"), "True")
+
+        broken = deepcopy(sections)
+        broken_victory = next(
+            trigger for trigger in broken.values()
+            if trigger.get("Action_Victory") == "Taskforce1"
+        )
+        broken_victory["ConditionsCompleted"] = "<Condition1> AND NOT <Condition2>"
+        self.assertNotIn("NOT <Condition3>", broken_victory["ConditionsCompleted"])
+
+    def test_submarine_only_tfm_flags_defeat_and_emcon_mutations(self):
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        for number, filename in ((3, "03 Quiet Water.ini"), (7, "07 Northern Intercept.ini")):
+            path = MISSIONS / filename
+            sections = campaign.parse_ini(path, campaign.Report())
+            values = camp[f"Mission{number}"]
+            with self.subTest(mission=number):
+                report = campaign.Report()
+                campaign.check_deployment_assignment(path, sections, values, report)
+                self.assertFalse(report.errors, report.errors)
+
+                bad_flags = deepcopy(values)
+                bad_flags["MaxVessels"] = "1"
+                bad_flags["TaskForceModeIncludesAirwing"] = "True"
+                bad_flags["TaskForceModeIncludesTaskForce"] = "True"
+                flag_report = campaign.Report()
+                campaign.check_deployment_assignment(path, sections, bad_flags, flag_report)
+                self.assertTrue(any("MinVessels=0 and MaxVessels=0" in e for e in flag_report.errors))
+                self.assertTrue(any("IncludesAirwing=False" in e for e in flag_report.errors))
+                self.assertTrue(any("IncludesTaskForce=False" in e for e in flag_report.errors))
+
+                bad_placeholder = deepcopy(sections)
+                bad_placeholder["Taskforce1Submarine1"]["TaskForceModePlaceholderUnit"] = "False"
+                placeholder_report = campaign.Report()
+                campaign.check_deployment_assignment(path, bad_placeholder, values, placeholder_report)
+                self.assertTrue(any("TaskForceModePlaceholderUnit=True" in e
+                                    for e in placeholder_report.errors))
+
+                text = path.read_text(encoding="utf-8-sig")
+                with tempfile.TemporaryDirectory() as directory:
+                    temp_path = Path(directory) / path.name
+                    broken_defeat = text.replace(
+                        "Condition_Condition1_UnitType=Submarine\n"
+                        "Condition_Condition2_Type=Time",
+                        "Condition_Condition1_UnitType=Vessel\n"
+                        "Condition_Condition2_Type=Time",
+                        1,
+                    )
+                    temp_path.write_text(broken_defeat, encoding="utf-8")
+                    defeat_report = campaign.Report()
+                    with patch.object(campaign, "check_declared_sections"), \
+                         patch.object(campaign, "check_trigger_references"), \
+                         patch.object(campaign, "check_geometry"), \
+                         patch.object(campaign, "check_unit_references"):
+                        campaign.check_mission(temp_path, {}, defeat_report)
+                    self.assertTrue(
+                        any("HasNoUnitsOfType(Taskforce1, Submarine) defeat" in e
+                            for e in defeat_report.errors),
+                        defeat_report.errors,
+                    )
+
+                    temp_path.write_text(text, encoding="utf-8")
+                    radiating_sections = campaign.parse_ini(temp_path, campaign.Report())
+                    radiating_sections["Taskforce1Submarine1"]["RadarsActive"] = "True"
+                    radiating_sections["Taskforce2Vessel1"]["RadarsActive"] = "True"
+                    self._write_ini(temp_path, radiating_sections)
+                    emcon_report = campaign.Report()
+                    with patch.object(campaign, "check_declared_sections"), \
+                         patch.object(campaign, "check_trigger_references"), \
+                         patch.object(campaign, "check_geometry"), \
+                         patch.object(campaign, "check_unit_references"):
+                        campaign.check_mission(temp_path, {}, emcon_report)
+                    self.assertTrue(any("player task-force anchor must start with RadarsActive=False" in e
+                                        for e in emcon_report.errors))
+                    self.assertTrue(any("hostile surface/submarine unit must start with RadarsActive=False" in e
+                                        for e in emcon_report.errors))
+
+    def test_campaign_parents_threat_profiles_and_difficulty_contract(self):
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        self.assertEqual(camp["Campaign"].get("Difficulty"), "4")
+        self.assertNotIn("Parents", camp["Mission1"])
+        self.assertEqual(camp["Mission3"]["Parents"], "2")
+        self.assertEqual(camp["Mission4"]["Parents"], "2")
+        self.assertEqual(camp["Mission7"]["Parents"], "6")
+        self.assertEqual(camp["Mission8"]["Parents"], "6")
+        self.assertEqual(camp["Mission10"].get("TaskForceModeFinalMission"), "True")
+        for number in range(1, 10):
+            self.assertNotEqual(
+                camp[f"Mission{number}"].get("TaskForceModeFinalMission", "").casefold(),
+                "true",
+            )
+        for number in range(1, 11):
+            expected_parent = (
+                None if number == 1
+                else str(number - 2) if (number - 1) in campaign.SUBMARINE_ONLY_MISSIONS
+                else str(number - 1)
+            )
+            self.assertEqual(camp[f"Mission{number}"].get("Parents"), expected_parent)
+            self.assertEqual(camp[f"Mission{number}"].get("Type"), "Mission")
+
+        parsed = {
+            number: campaign.parse_ini(next(MISSIONS.glob(f"{number:02d} *.ini")), campaign.Report())
+            for number in range(1, 11)
+        }
+        for number, sections in parsed.items():
+            values = camp[f"Mission{number}"]
+            threat_sub = values.get("TaskForceModeThreatProfileSub", "False").split(",", 1)[0].casefold() == "true"
+            has_enemy_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in sections)
+            self.assertEqual(threat_sub, has_enemy_sub, f"mission {number} sub threat profile mismatch")
+            threat_land = values.get("TaskForceModeThreatProfileLand", "False").split(",", 1)[0].casefold() == "true"
+            has_enemy_land = any(re.fullmatch(r"Taskforce2LandUnit\d+", name) for name in sections)
+            self.assertEqual(threat_land, has_enemy_land, f"mission {number} land threat profile mismatch")
+            difficulty = campaign.as_int(sections["Mission"].get("Difficulty"), -1)
+            self.assertEqual(difficulty, campaign.MISSION_DIFFICULTY_EXPECTATIONS[number])
+
+        fake_values = deepcopy(camp["Mission1"])
+        fake_values["TaskForceModeThreatProfileSub"] = "True,3"
+        threat_sub = fake_values.get("TaskForceModeThreatProfileSub", "False").split(",", 1)[0].casefold() == "true"
+        has_enemy_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in parsed[1])
+        self.assertNotEqual(threat_sub, has_enemy_sub)
+
+        m8_values = deepcopy(camp["Mission8"])
+        m8_values["TaskForceModeThreatProfileSub"] = "False"
+        threat_sub = m8_values.get("TaskForceModeThreatProfileSub", "False").split(",", 1)[0].casefold() == "true"
+        has_enemy_sub = any(re.fullmatch(r"Taskforce2Submarine\d+", name) for name in parsed[8])
+        self.assertNotEqual(threat_sub, has_enemy_sub)
+
+    def test_tactical_group_membership_and_echelon_role_mutations(self):
+        path = MISSIONS / "08 Airfield Watch.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        group_path = path.parent.parent / campaign.SURFACE_TACTICAL_GROUPS_FILE
+        original_groups = group_path.read_text(encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            temp_missions = temp_root / "campaigns" / "pacific-shield" / "missions"
+            temp_missions.mkdir(parents=True)
+            temp_mission = temp_missions / path.name
+            temp_mission.write_text(path.read_text(encoding="utf-8-sig"), encoding="utf-8")
+            groups_file = temp_missions.parent / campaign.SURFACE_TACTICAL_GROUPS_FILE
+
+            groups_file.write_text(
+                "[Mission8]\n"
+                "Group1=FirstContact|Okinawa western approach|Taskforce2Vessel6,Taskforce2Vessel2\n"
+                "Group2=Rear|Slava rear group|Taskforce2Vessel7,Taskforce2Vessel5,Taskforce2Vessel4\n"
+                "Group3=SecondEchelon|southern air-defense axis|Taskforce2Vessel8,Taskforce2Vessel3,Taskforce2Vessel6\n",
+                encoding="utf-8",
+            )
+            report = campaign.Report()
+            campaign.check_surface_deployment_bands(temp_mission, sections, report)
+            self.assertTrue(any("assigned to multiple formations" in e for e in report.errors))
+            self.assertTrue(any("do not cover every hostile ship" in e for e in report.errors))
+
+            groups_file.write_text(
+                "[Mission8]\n"
+                "Group1=FirstContact|west|Taskforce2Vessel6,Taskforce2Vessel2\n"
+                "Group2=FirstContact|south|Taskforce2Vessel8,Taskforce2Vessel3\n"
+                "Group3=SecondEchelon|slava misplaced|Taskforce2Vessel7,Taskforce2Vessel5,Taskforce2Vessel4,Taskforce2Vessel1\n",
+                encoding="utf-8",
+            )
+            report = campaign.Report()
+            campaign.check_surface_deployment_bands(temp_mission, sections, report)
+            self.assertTrue(any("exactly one FirstContact group" in e for e in report.errors))
+            self.assertTrue(any("Slava must be assigned to the Rear echelon" in e for e in report.errors))
+
+            groups_file.write_text(
+                "[Mission8]\n"
+                "Group1=FirstContact|west|Taskforce2Vessel6,Taskforce2Vessel2\n"
+                "Group2=StaticPicket|parked|Taskforce2Vessel8,Taskforce2Vessel3\n"
+                "Group3=StaticPicket|parked2|Taskforce2Vessel1,Taskforce2Vessel4\n"
+                "Group4=Rear|Slava rear group|Taskforce2Vessel7,Taskforce2Vessel5\n",
+                encoding="utf-8",
+            )
+            report = campaign.Report()
+            campaign.check_surface_deployment_bands(temp_mission, sections, report)
+            self.assertTrue(any("at most one static picket" in e for e in report.errors))
+
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            temp_missions = temp_root / "campaigns" / "pacific-shield" / "missions"
+            temp_missions.mkdir(parents=True)
+            (temp_missions.parent / campaign.SURFACE_TACTICAL_GROUPS_FILE).write_text(
+                "\n".join(
+                    f"[Mission{i}]\nGroup1=FirstContact|shared approach|Taskforce2Vessel1\n"
+                    for i in range(1, 5)
+                ),
+                encoding="utf-8",
+            )
+            for n in range(1, 5):
+                (temp_missions / f"{n:02d} Dummy.ini").touch()
+            repeated = {
+                n: {"Taskforce2Vessel1": {"Type": campaign.AWACS_ESCORT_TYPE_ID}}
+                for n in range(1, 5)
+            }
+            report = campaign.Report()
+            campaign.check_first_contact_variety(repeated, temp_root, report)
+            self.assertTrue(
+                any("Type 052B is first contact" in e and "maximum is 3" in e for e in report.errors)
+                or any("repeat the previous mission" in e for e in report.errors),
+                report.errors,
+            )
+
+        self.assertEqual(group_path.read_text(encoding="utf-8"), original_groups)
+
+    def test_coastal_nation_variant_grounded_and_post_2005_mutations(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        path = MISSIONS / "09 Strait Pressure.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+
+        modified = deepcopy(sections)
+        cross = next(
+            name for name, unit in modified.items()
+            if re.fullmatch(r"Taskforce2LandUnit\d+", name) and unit.get("Type") == "wp_cross_slot"
+        )
+        modified[cross]["Nation"] = "USA"
+        modified[cross]["VariantReference"] = "Variant9"
+        modified[cross]["GeoPosition"] = modified[cross]["GeoPosition"].replace("grounded", "anchored")
+        nation_report = campaign.Report()
+        campaign.check_coastal_defense(9, path, modified, inventory, nation_report)
+        self.assertTrue(any("expected Nation=China" in e for e in nation_report.errors))
+        self.assertTrue(any("expected Variant1" in e for e in nation_report.errors))
+        self.assertTrue(any("placement mode grounded" in e for e in nation_report.errors))
+
+        post = deepcopy(sections)
+        land = next(
+            name for name, unit in post.items()
+            if re.fullmatch(r"Taskforce2LandUnit\d+", name) and unit.get("Type") != campaign.ENEMY_AIRBASE_TYPE
+        )
+        post[land]["Type"] = "pla_yj-62_tel"
+        post_report = campaign.Report()
+        campaign.check_coastal_defense(9, path, post, inventory, post_report)
+        self.assertTrue(any("post-2005 coastal asset is active" in e for e in post_report.errors))
+
+    def test_stale_excluded_assets_are_rejected_in_missions(self):
+        path = MISSIONS / "01 Shipping Contact.ini"
+        text = path.read_text(encoding="utf-8-sig")
+        with tempfile.TemporaryDirectory() as directory:
+            temp_path = Path(directory) / path.name
+            for marker in ("plan_type_052c", "pla_hy-2_launcher"):
+                temp_path.write_text(text + f"\n; stale marker {marker}\n", encoding="utf-8")
+                report = campaign.Report()
+                with patch.object(campaign, "check_declared_sections"), \
+                     patch.object(campaign, "check_trigger_references"), \
+                     patch.object(campaign, "check_geometry"), \
+                     patch.object(campaign, "check_unit_references"):
+                    campaign.check_mission(temp_path, {}, report)
+                self.assertTrue(any("stale or historically excluded asset" in e for e in report.errors))
+
+    def test_enemy_theater_roster_must_match_mission_placements(self):
+        roster_path = ROOT / "campaigns" / "pacific-shield" / "enemy_theater_roster.ini"
+        roster = campaign.parse_ini(roster_path, campaign.Report())
+        mission_entries = [
+            (number, next(MISSIONS.glob(f"{number:02d} *.ini")), {})
+            for number in range(1, 11)
+        ]
+        parsed = {
+            number: campaign.parse_ini(path, campaign.Report())
+            for number, path, _ in mission_entries
+        }
+        report = campaign.Report()
+        campaign.check_roster(roster, mission_entries, parsed, report)
+        self.assertFalse(report.errors, report.errors)
+
+        broken = deepcopy(roster)
+        broken["PLAN_Mission9_SubmarineGroup"] = {"wp_ss_kilo": "Variant2"}
+        broken_report = campaign.Report()
+        campaign.check_roster(broken, mission_entries, parsed, broken_report)
+        self.assertTrue(
+            any("PLAN_Mission9_SubmarineGroup" in e and "does not match mission placements" in e
+                for e in broken_report.errors),
+            broken_report.errors,
+        )
+
+        m2_broken = deepcopy(roster)
+        m2_broken["PLAN_Mission2_SubmarineGroup"] = {"wp_ss_kilo": "Variant2"}
+        m2_report = campaign.Report()
+        campaign.check_roster(m2_broken, mission_entries, parsed, m2_report)
+        self.assertTrue(any("PLAN_Mission2_SubmarineGroup" in e for e in m2_report.errors))
+
+        air_broken = deepcopy(roster)
+        air_broken["PLAN_AirGroup"] = {"pla_j-7c": "Squadron1"}
+        air_report = campaign.Report()
+        campaign.check_roster(air_broken, mission_entries, parsed, air_report)
+        self.assertTrue(any("PLAN_AirGroup" in e for e in air_report.errors))
+
+    def test_briefing_date_and_disclaimer_mutations(self):
+        path = MISSIONS / "09 Strait Pressure.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        values = camp["Mission9"]
+        report = campaign.Report()
+        campaign.check_briefing_date(path, sections, values, ROOT, report)
+        self.assertFalse(report.errors, report.errors)
+
+        bad_message = deepcopy(sections)
+        bad_message["Language_en"]["Taskforce1StartMessage"] = (
+            bad_message["Language_en"]["Taskforce1StartMessage"].replace("November 5th, 2005", "November 9th, 2005")
+        )
+        message_report = campaign.Report()
+        campaign.check_briefing_date(path, bad_message, values, ROOT, message_report)
+        self.assertTrue(any("start message date does not match" in e for e in message_report.errors))
+
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            rel = Path("campaigns/pacific-shield/missions/09 Strait Pressure_briefing")
+            (temp_root / rel).mkdir(parents=True)
+            xml_path = temp_root / rel / "BriefingText_en.xml"
+            xml_path.write_text(
+                '<?xml version="1.0"?><Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">'
+                "<TextBlock>5 November 2005. Planning sketches only. "
+                "Hard engagement limits assumed. Facility defense assumed.</TextBlock></Grid>",
+                encoding="utf-8",
+            )
+            temp_sections = deepcopy(sections)
+            temp_sections["Language_en"]["MissionBriefingAssetsDirectory"] = str(rel).replace("/", "\\")
+            temp_sections["Language_en"]["MissionBriefingLeftPane"] = str(rel / "BriefingText_en.xml").replace("/", "\\")
+            disclaimer_report = campaign.Report()
+            campaign.check_briefing_date(path, temp_sections, values, temp_root, disclaimer_report)
+            self.assertTrue(any("estimated overlays as estimates" in e for e in disclaimer_report.errors))
+            self.assertTrue(any("engine-enforced engagement boundaries" in e for e in disclaimer_report.errors))
+            self.assertTrue(any("no defense radius" in e for e in disclaimer_report.errors))
+
+            xml_path.write_text(
+                '<?xml version="1.0"?><Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">'
+                "<TextBlock>Wrong date 9 November 2005. map estimates. "
+                "engine-enforced engagement boundaries. no facility-defense radius implied.</TextBlock></Grid>",
+                encoding="utf-8",
+            )
+            date_report = campaign.Report()
+            campaign.check_briefing_date(path, temp_sections, values, temp_root, date_report)
+            self.assertTrue(any("briefing date does not match" in e for e in date_report.errors))
+
+    def test_declared_sections_and_trigger_reference_integrity(self):
+        path = MISSIONS / "02 Luzon Lifeline.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        report = campaign.Report()
+        campaign.check_declared_sections(path, sections, report)
+        campaign.check_trigger_references(path, sections, report)
+        self.assertFalse(report.errors, report.errors)
+
+        broken_count = deepcopy(sections)
+        broken_count["Mission"]["NumberOfTriggers"] = str(
+            campaign.as_int(broken_count["Mission"]["NumberOfTriggers"]) + 1
+        )
+        count_report = campaign.Report()
+        campaign.check_declared_sections(path, broken_count, count_report)
+        self.assertTrue(any("NumberOfTriggers=" in e for e in count_report.errors))
+
+        gap = deepcopy(sections)
+        trigger_names = sorted(
+            (name for name in gap if re.fullmatch(r"Trigger\d+", name)),
+            key=lambda name: int(name[7:]),
+        )
+        last = trigger_names[-1]
+        gap[f"Trigger{int(last[7:]) + 2}"] = gap.pop(last)
+        gap["Mission"]["NumberOfTriggers"] = str(len(trigger_names))
+        gap_report = campaign.Report()
+        campaign.check_declared_sections(path, gap, gap_report)
+        self.assertTrue(any("not numbered consecutively" in e for e in gap_report.errors))
+
+        dangling = deepcopy(sections)
+        kill_name, _ = self._kill_trigger(dangling)
+        if kill_name is None:
+            kill_name = next(
+                name for name, trigger in dangling.items()
+                if trigger.get("Condition_Condition1_Type") == "UnitDestroyed"
+                and "Taskforce2Vessel" in trigger.get("Condition_Condition1_Units", "")
+            )
+        dangling[kill_name]["Condition_Condition1_Units"] += ",Taskforce2Vessel999"
+        dangling[kill_name]["ConditionsCompleted"] = "<Condition1> AND <Condition9>"
+        ref_report = campaign.Report()
+        campaign.check_trigger_references(path, dangling, ref_report)
+        self.assertTrue(any("Taskforce2Vessel999" in e for e in ref_report.errors))
+        self.assertTrue(any("Condition9 is used but has no Type" in e for e in ref_report.errors))
+
+        m04_path = MISSIONS / "04 Island Screen.ini"
+        m04 = campaign.parse_ini(m04_path, campaign.Report())
+        bad_routes = deepcopy(m04)
+        bad_routes["Mission"]["NumberOfCivilianRoutes"] = "0"
+        route_report = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_routes, None, route_report)
+        self.assertTrue(
+            any("enemy airbase missions require military CivilianRoutes" in e
+                or "NumberOfCivilianRoutes=0" in e for e in route_report.errors),
+            route_report.errors,
+        )
+
+    def test_soviet_required_kills_reject_omission_and_pre_mission3_presence(self):
+        path = MISSIONS / "05 Sensor Shadow.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        soviet = sorted(
+            name for name, values in sections.items()
+            if re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", name)
+            and values.get("Nation", "").casefold() == "soviet"
+        )
+        soviet_ships = [name for name in soviet if name.startswith("Taskforce2Vessel")]
+        self.assertGreaterEqual(len(soviet_ships), 2)
+        omitted = soviet_ships[0]
+
+        with tempfile.TemporaryDirectory() as directory:
+            variant = Path(directory) / "variant.ini"
+            source = Path(directory) / "source.ini"
+            variant.write_text("[Variant1]\n", encoding="utf-8")
+            source.write_text("[Unit]\n", encoding="utf-8")
+            inventory: dict[tuple[str, str], list[dict[str, str]]] = {}
+            for name in soviet:
+                unit_id = sections[name]["Type"]
+                reference = sections[name]["VariantReference"]
+                inventory[(unit_id, reference)] = [{
+                    "nation": "Soviet",
+                    "date_screen": "2005 in stated range",
+                    "variant_file": str(variant),
+                    "unit_definition_sources": f"original:{source}",
+                    "variant_provider": "original",
+                }]
+
+            good = campaign.Report()
+            campaign.check_soviet_required_kills(5, path, sections, inventory, good)
+            self.assertFalse(good.errors, good.errors)
+
+            broken = deepcopy(sections)
+            _, kill = self._kill_trigger(broken)
+            targets = [
+                unit.strip()
+                for unit in kill["Condition_Condition1_Units"].split(",")
+                if unit.strip() and unit.strip() != omitted
+            ]
+            kill["Condition_Condition1_Units"] = ",".join(targets)
+            kill["Condition_Condition1_MinimumUnits"] = str(len(targets))
+            report = campaign.Report()
+            campaign.check_soviet_required_kills(5, path, broken, inventory, report)
+            self.assertTrue(
+                any(omitted in e and "not guaranteed as a required UnitDestroyed target" in e
+                    for e in report.errors),
+                report.errors,
+            )
+
+        early = campaign.parse_ini(MISSIONS / "02 Luzon Lifeline.ini", campaign.Report())
+        early["Taskforce2Vessel99"] = {
+            "Type": "wp_bpk_udaloy",
+            "VariantReference": "Variant2",
+            "Nation": "Soviet",
+        }
+        early_report = campaign.Report()
+        campaign.check_soviet_required_kills(2, MISSIONS / "02 Luzon Lifeline.ini", early, {}, early_report)
+        self.assertTrue(any("must not appear before Mission 3" in e for e in early_report.errors))
+
+        m09 = campaign.parse_ini(MISSIONS / "09 Strait Pressure.ini", campaign.Report())
+        soviet_subs = [
+            name for name, values in m09.items()
+            if re.fullmatch(r"Taskforce2Submarine\d+", name)
+            and values.get("Nation", "").casefold() == "soviet"
+        ]
+        self.assertTrue(soviet_subs)
+        with tempfile.TemporaryDirectory() as directory:
+            variant = Path(directory) / "variant.ini"
+            source = Path(directory) / "source.ini"
+            variant.write_text("[Variant1]\n", encoding="utf-8")
+            source.write_text("[Unit]\n", encoding="utf-8")
+            inventory = {}
+            for name, values in m09.items():
+                if values.get("Nation", "").casefold() != "soviet":
+                    continue
+                if not re.fullmatch(r"Taskforce2(?:Vessel|Submarine)\d+", name):
+                    continue
+                inventory[(values["Type"], values["VariantReference"])] = [{
+                    "nation": "Soviet",
+                    "date_screen": "2005 in stated range",
+                    "variant_file": str(variant),
+                    "unit_definition_sources": f"original:{source}",
+                    "variant_provider": "original",
+                }]
+            broken = deepcopy(m09)
+            _, kill = self._kill_trigger(broken)
+            omitted_sub = soviet_subs[0]
+            targets = [
+                unit.strip()
+                for unit in kill["Condition_Condition1_Units"].split(",")
+                if unit.strip() and unit.strip() != omitted_sub
+            ]
+            kill["Condition_Condition1_Units"] = ",".join(targets)
+            kill["Condition_Condition1_MinimumUnits"] = str(len(targets))
+            sub_report = campaign.Report()
+            campaign.check_soviet_required_kills(9, MISSIONS / "09 Strait Pressure.ini", broken, inventory, sub_report)
+            self.assertTrue(
+                any(omitted_sub in e and "not guaranteed as a required UnitDestroyed target" in e
+                    for e in sub_report.errors),
+                sub_report.errors,
+            )
+
+    def test_enemy_airbase_civilian_route_soft_lock_mutations(self):
+        path = MISSIONS / "04 Island Screen.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+
+        no_routes = deepcopy(sections)
+        for name in list(no_routes):
+            if name.startswith("CivilianRoute"):
+                del no_routes[name]
+        no_routes["Mission"]["NumberOfCivilianRoutes"] = "0"
+        report = campaign.Report()
+        campaign.check_air_operations(path, no_routes, None, report)
+        self.assertTrue(
+            any("enemy airbase missions require military CivilianRoutes" in e for e in report.errors),
+            report.errors,
+        )
+
+        wrong_tf = deepcopy(sections)
+        wrong_tf["CivilianRoute1"]["Taskforce"] = "Taskforce1"
+        tf_report = campaign.Report()
+        campaign.check_air_operations(path, wrong_tf, None, tf_report)
+        self.assertTrue(any("military CivilianRoute must use Taskforce2" in e for e in tf_report.errors))
+
+        vlarge = deepcopy(sections)
+        vlarge["CivilianRoute1"]["AllowedUnits"] = "wp_tu-142m"
+        vl_report = campaign.Report()
+        campaign.check_air_operations(path, vlarge, None, vl_report)
+        self.assertTrue(
+            any("Size=VeryLarge aircraft 'wp_tu-142m' cannot operate from airfield_small_1" in e
+                for e in vl_report.errors),
+            vl_report.errors,
+        )
+
+    def test_map_symbol_counts_must_match_hostile_subs_and_helicopters(self):
+        path = MISSIONS / "09 Strait Pressure.ini"
+        sections = campaign.parse_ini(path, campaign.Report())
+        report = campaign.Report()
+        campaign.check_map_display_policy(path, sections, report)
+        self.assertFalse(report.errors, report.errors)
+
+        broken = deepcopy(sections)
+        sub_symbol = next(
+            name for name in broken
+            if re.fullmatch(r"MapSymbol_Submarine\d+", name)
+        )
+        del broken[sub_symbol]
+        symbols = broken["MapSymbols"]
+        for key, value in list(symbols.items()):
+            if value == sub_symbol:
+                del symbols[key]
+        symbols["NumberOfSymbols"] = str(
+            sum(1 for key in symbols if re.fullmatch(r"Symbol\d+", key))
+        )
+        # Reindex SymbolN keys consecutively for a fair map-policy check.
+        declared = [symbols[key] for key in sorted(symbols) if re.fullmatch(r"Symbol\d+", key)]
+        for key in list(symbols):
+            if re.fullmatch(r"Symbol\d+", key):
+                del symbols[key]
+        for index, value in enumerate(declared, start=1):
+            symbols[f"Symbol{index}"] = value
+        symbols["NumberOfSymbols"] = str(len(declared))
+        map_report = campaign.Report()
+        campaign.check_map_display_policy(path, broken, map_report)
+        self.assertTrue(
+            any("MapSymbol_Submarine" in e and "matching hostile submarines" in e
+                for e in map_report.errors),
+            map_report.errors,
+        )
+
+    def test_mission_intro_must_name_each_required_hostile_submarine_type(self):
+        camp = campaign.parse_ini(ROOT / "campaigns" / "pacific-shield" / "campaign.ini", campaign.Report())
+        cases = (
+            (2, "02 Luzon Lifeline.ini", "han"),
+            (5, "05 Sensor Shadow.ini", "kilo"),
+            (8, "08 Airfield Watch.ini", "kilo"),
+            (9, "09 Strait Pressure.ini", "victor"),
+            (10, "10 Pacific Shield.ini", "kilo"),
+        )
+        for number, filename, keyword in cases:
+            path = MISSIONS / filename
+            sections = campaign.parse_ini(path, campaign.Report())
+            with self.subTest(mission=number, keyword=keyword):
+                bad_meta = deepcopy(camp[f"Mission{number}"])
+                bad_meta["MissionIntro_en"] = "Destroy all hostile surface ships. Submarine kills remain required."
+                report = campaign.Report()
+                campaign.check_briefing_date(path, sections, bad_meta, ROOT, report)
+                self.assertTrue(
+                    any(f"required {keyword} submarine kill" in e for e in report.errors),
+                    report.errors,
+                )
 
 
 if __name__ == "__main__":
