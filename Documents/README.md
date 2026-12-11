@@ -8,6 +8,7 @@ These are the current project documents for the ten-mission Pacific Shield campa
 | [Tasks.md](Tasks.md) | One current implementation, validation and play-test checklist |
 | [Campaign-Reference.md](Campaign-Reference.md) | 2005 asset/weapon evidence, roster and mod dependencies, inventory caveats, engine capabilities and unverified behavior |
 | [sea_power_2005_campaign_source_of_truth.md](sea_power_2005_campaign_source_of_truth.md) | Historical background and citations used to inform the scenario; not a record of what is currently implemented |
+| [Mission10-Soviet-CVBG-Plan.md](Mission10-Soviet-CVBG-Plan.md) | Design plan to make Mission 10 a Kuznetsov CVBG finale (carrier + 2 Slava + Udaloy + Sovremenny) with auto-launch air wing; plan only until implemented |
 
 `../Unit-Inventory.csv` is the screening inventory referenced by the design and asset documents. The mission INIs and campaign configuration under `../campaigns/pacific-shield/` are authoritative for executable content; documents describe intent and evidence, not runtime proof.
 
