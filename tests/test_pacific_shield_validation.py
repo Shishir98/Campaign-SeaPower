@@ -496,27 +496,51 @@ class CampaignValidationTests(unittest.TestCase):
                 campaign.check_air_operations(path, modified, None, report)
                 self.assertTrue(any("not covered by any hostile" in error for error in report.errors))
                 modified = deepcopy(sections)
-                for name, unit in modified.items():
-                    if re.fullmatch(r"Taskforce2Aircraft\d+", name) and unit.get("Disabled") == "True":
-                        unit["RelativePositionInNM"] = "0,5000,100"
-                        unit["Waypoints"] = "0,5000,0"
-                report = campaign.Report()
-                campaign.check_air_operations(path, modified, None, report)
-                self.assertTrue(any("separated bearings and multiple altitude profiles" in error
-                                    for error in report.errors))
+                mission_number = int(path.name[:2])
+                if mission_number in campaign.ENEMY_AIRBASE_MISSIONS:
+                    for name, unit in modified.items():
+                        if re.fullmatch(r"CivilianRoute\d+", name):
+                            unit["Waypoints"] = "0,5000,100|0,5000,0"
+                    report = campaign.Report()
+                    campaign.check_air_operations(path, modified, None, report)
+                    self.assertTrue(any("separated bearings and multiple altitude profiles" in error
+                                        for error in report.errors))
+                else:
+                    for name, unit in modified.items():
+                        if re.fullmatch(r"Taskforce2Aircraft\d+", name) and unit.get("Disabled") == "True":
+                            unit["RelativePositionInNM"] = "0,5000,100"
+                            unit["Waypoints"] = "0,5000,0"
+                    report = campaign.Report()
+                    campaign.check_air_operations(path, modified, None, report)
+                    self.assertTrue(any("separated bearings and multiple altitude profiles" in error
+                                        for error in report.errors))
 
     def test_recon_and_staged_air_waves_are_wired_in_each_mission(self):
-        expected_loadouts = {
+        expected_placed_loadouts = {
             1: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             2: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("plaaf_kj100a", "Recon"): 1}),
             3: Counter(),
-            4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            7: Counter({("wp_tu-142m", "ASW"): 1}),
+            4: Counter({("plaaf_kj100a", "Recon"): 1}),
+            5: Counter({("plaaf_kj100a", "Recon"): 1}),
+            6: Counter({("plaaf_kj100a", "Recon"): 1}),
+            7: Counter(),
             8: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            9: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
-            10: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 6, ("pla_h-6d", "AntiShip"): 4, ("plaaf_j-10a", "AirToAirIntercept"): 2, ("plaaf_j-10a", "Strike"): 2, ("plaaf_kj100a", "Recon"): 1}),
+            9: Counter({("plaaf_kj100a", "Recon"): 1}),
+            10: Counter({("plaaf_kj100a", "Recon"): 1}),
+        }
+        expected_route_loadouts = {
+            4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2}),
+            5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2}),
+            6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2}),
+            7: Counter({("wp_tu-142m", "ASW"): 1}),
+            9: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2}),
+            10: Counter({
+                ("pla_j-7c", "Strike"): 2,
+                ("pla_j-7c", "AirToAir"): 6,
+                ("pla_h-6d", "AntiShip"): 4,
+                ("plaaf_j-10a", "AirToAirIntercept"): 2,
+                ("plaaf_j-10a", "Strike"): 2,
+            }),
         }
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
@@ -530,11 +554,49 @@ class CampaignValidationTests(unittest.TestCase):
                     (unit.get("Type"), unit.get("LoadoutVariant"))
                     for unit in aircraft.values()
                 )
-                self.assertEqual(actual_loadouts, expected_loadouts[mission_number])
+                self.assertEqual(actual_loadouts, expected_placed_loadouts[mission_number])
                 self.assertEqual(
-                    int(sections["Mission"]["NumberOfTaskforce2Aircraft"]),
-                    sum(expected_loadouts[mission_number].values()),
+                    int(sections["Mission"].get("NumberOfTaskforce2Aircraft", "0")),
+                    sum(expected_placed_loadouts[mission_number].values()),
                 )
+                if mission_number in campaign.ENEMY_AIRBASE_MISSIONS:
+                    routes = {
+                        name: unit for name, unit in sections.items()
+                        if re.fullmatch(r"CivilianRoute\d+", name)
+                    }
+                    route_loadouts = Counter()
+                    for route in routes.values():
+                        unit_type = route.get("AllowedUnits", "").split(",")[0].strip()
+                        loadout = route.get("AllowedLoadouts", "").split(",")[0].strip()
+                        route_loadouts[(unit_type, loadout)] += int(route.get("MaxUnits", "0"))
+                    self.assertEqual(route_loadouts, expected_route_loadouts[mission_number])
+                    self.assertEqual(
+                        int(sections["Mission"]["NumberOfCivilianRoutes"]),
+                        len(routes),
+                    )
+                    airbases = [
+                        unit for name, unit in sections.items()
+                        if re.fullmatch(r"Taskforce2LandUnit\d+", name)
+                        and unit.get("Type") == campaign.ENEMY_AIRBASE_TYPE
+                    ]
+                    self.assertEqual(len(airbases), 1)
+                    self.assertEqual(airbases[0].get("Nation"), "China")
+                    self.assertEqual(airbases[0].get("VariantReference"), "Variant3")
+                    if mission_number == 7:
+                        helicopters = {
+                            name: unit for name, unit in sections.items()
+                            if re.fullmatch(r"Taskforce2Helicopter\d+", name)
+                        }
+                        self.assertEqual(len(helicopters), 1)
+                        self.assertIn(
+                            next(iter(helicopters.values())).get("HomeBase", ""),
+                            sections,
+                        )
+                    else:
+                        recon = [unit for unit in aircraft.values() if unit.get("Type") == "plaaf_kj100a"]
+                        self.assertEqual(len(recon), 1)
+                        self.assertEqual(recon[0].get("RadarsActive"), "True")
+                    continue
                 if mission_number in campaign.SUBMARINE_ONLY_MISSIONS:
                     helicopters = {
                         name: unit for name, unit in sections.items()
@@ -667,11 +729,15 @@ class CampaignValidationTests(unittest.TestCase):
 
                 for name, values in sections.items():
                     if re.fullmatch(r"Taskforce2LandUnit\d+", name):
+                        if values.get("Type") == campaign.ENEMY_AIRBASE_TYPE:
+                            self.assertEqual(values.get("Nation"), "China")
+                            self.assertEqual(values.get("CustomAirGroup"), "True")
+                            continue
                         self.assertIn(values.get("Type"), campaign.RADAR_EQUIPPED_COASTAL_ASSETS)
                         self.assertEqual(values.get("RadarsActive"), "True")
                         self.assertFalse(values.get("Waypoints", "").strip())
 
-                if mission_number in (3, 4, 6, 7, 9, 10):
+                if mission_number in (3, 4, 5, 6, 7, 9, 10):
                     modified = deepcopy(sections)
                     rubezh_name = next(
                         name for name, unit in modified.items()
@@ -1074,6 +1140,57 @@ class CampaignValidationTests(unittest.TestCase):
         report = campaign.Report()
         campaign.check_waypoint_commands_and_heading(Path("05 test.ini"), "Taskforce2Submarine1", bad_kilo, report)
         self.assertTrue(any("diesel-electric wp_ss_kilo must maintain stealth Telegraph 1-2" in e for e in report.errors))
+
+    def test_enemy_airbase_and_military_civilian_route_regressions(self):
+        # 1. Understocked CustomAirGroup on enemy airbase must fail
+        m04_path = MISSIONS / "04 Island Screen.ini"
+        m04 = campaign.parse_ini(m04_path, campaign.Report())
+        bad_stock = deepcopy(m04)
+        bad_stock["Taskforce2LandUnit5"]["pla_j-7c"] = "Squadron1,1"
+        r_stock = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_stock, None, r_stock)
+        self.assertTrue(any("CustomAirGroup understocks pla_j-7c" in e for e in r_stock.errors))
+
+        # 2. AntiShip H-6D CivilianRoute wave without fighter cover at same StartTime must fail
+        bad_cover = deepcopy(m04)
+        bad_cover["CivilianRoute4"]["StartTime"] = "2100"
+        r_cover = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_cover, None, r_cover)
+        self.assertTrue(any("anti-ship bomber CivilianRoute wave lacks fighter cover" in e for e in r_cover.errors))
+
+        # 3. NumberOfCivilianRoutes mismatch must fail
+        bad_count = deepcopy(m04)
+        bad_count["Mission"]["NumberOfCivilianRoutes"] = "99"
+        r_count = campaign.Report()
+        campaign.check_air_operations(m04_path, bad_count, None, r_count)
+        self.assertTrue(any("NumberOfCivilianRoutes=99" in e for e in r_count.errors))
+
+        # 4. Non-ASW aircraft in submarine-only Mission 7 CivilianRoute must fail
+        m07_path = MISSIONS / "07 Northern Intercept.ini"
+        m07 = campaign.parse_ini(m07_path, campaign.Report())
+        bad_m07 = deepcopy(m07)
+        bad_m07["CivilianRoute1"]["AllowedUnits"] = "pla_j-7c"
+        bad_m07["CivilianRoute1"]["AllowedLoadouts"] = "AirToAir"
+        r_m07 = campaign.Report()
+        campaign.check_air_operations(m07_path, bad_m07, None, r_m07)
+        self.assertTrue(any("submarine-only CivilianRoute must launch ASW aircraft only" in e for e in r_m07.errors))
+        self.assertTrue(any("ASW CivilianRoute must use ASW loadouts" in e for e in r_m07.errors))
+
+        # 5. Disallowed enemy airbase in Mission 8 must fail
+        m08_path = MISSIONS / "08 Airfield Watch.ini"
+        m08 = campaign.parse_ini(m08_path, campaign.Report())
+        bad_m08 = deepcopy(m08)
+        bad_m08["Taskforce2LandUnit1"] = {
+            "Type": campaign.ENEMY_AIRBASE_TYPE,
+            "VariantReference": "Variant3",
+            "Nation": "China",
+            "GeoPosition": "26.070,119.475,grounded",
+            "CustomAirGroup": "True",
+            "FlightDeckAIDisabled": "True",
+        }
+        r_m08 = campaign.Report()
+        campaign.check_coastal_defense(8, m08_path, bad_m08, {}, r_m08)
+        self.assertTrue(any("enemy airbase land units are not allowed" in e for e in r_m08.errors))
 
 
 if __name__ == "__main__":
