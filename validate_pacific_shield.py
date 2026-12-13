@@ -83,19 +83,15 @@ COASTAL_DEFENSE_EXPECTATIONS: dict[
         ("wp_cross_slot", "Variant1", "China", 30.025, 122.175, 80 * 0.5399568),
         ("wp_asc_rubezh", "Variant1", "China", 30.055, 122.235, 50.0),
         ("wp_asc_rubezh", "Variant1", "China", 30.040, 122.280, 50.0),
-        ("wp_asc_rubezh", "Variant1", "China", 30.025, 122.325, 50.0),
-        ("wp_cross_slot", "Variant1", "China", 30.025, 122.275, 80 * 0.5399568),
-        ("wp_sam_site_sa-2", "Variant1", "China", 29.975, 122.275, 27.0),
         ("wp_sa-8_launcher", "Variant1", "China", 30.030, 122.260, None),
     ),
 }
-ENEMY_AIRBASE_MISSIONS = {4, 5, 6, 9, 10}
+ENEMY_AIRBASE_MISSIONS = {4, 5, 6, 9}
 ENEMY_AIRBASE_EXPECTATIONS: dict[int, tuple[str, str, str, float, float]] = {
     4: ("airfield_small_1", "Variant3", "China", 36.118, 120.415),
     5: ("airfield_small_1", "Variant3", "China", 30.035, 122.220),
     6: ("airfield_small_1", "Variant3", "China", 19.990, 110.260),
     9: ("airfield_small_1", "Variant3", "China", 26.070, 119.475),
-    10: ("airfield_small_1", "Variant3", "China", 30.035, 122.250),
 }
 MILITARY_CIVROUTE_AIRCRAFT = {
     "pla_j-7c",
@@ -201,6 +197,7 @@ TOWED_SONAR_SUBMARINE_TYPES = {
     "wp_ssn_victor3_imp",
 }
 HELICOPTER_CAPABLE_SURFACE_TYPES = {
+    "ru_cv_kuznetsov",
     "wp_bpk_udaloy",
     "plan_type_052b_2004",
     "plan_type_054_p1",
@@ -208,6 +205,18 @@ HELICOPTER_CAPABLE_SURFACE_TYPES = {
     "wp_em_sovremenny",
     "wp_rkr_slava",
 }
+CVBG_CARRIER_TYPE = "ru_cv_kuznetsov"
+CVBG_CAP_AIRCRAFT_TYPE = "wp_su-33"
+CVBG_CAP_MIN_CLEARANCE_NM = 95.0
+CVBG_SU33_VALID_SQUADRONS = {"Squadron1", "Squadron2"}
+CVBG_SU33_SAFE_LOADOUTS = {"AirToAir", "AirToAirLongRange", "Strike", "AntiShipHeavy", "CAS"}
+CVBG_SU33_AA_LOADOUTS = {"AirToAir", "AirToAirLongRange"}
+CVBG_KUZNETSOV_AIRCRAFT_CAPACITY = 36
+CVBG_KUZNETSOV_DECK_PARK_SLOTS = 12
+CVBG_EXPECTED_SU33_HANGAR = 16
+CVBG_EXPECTED_SU33_PLACED = 2
+CVBG_EXPECTED_SU33_TOTAL = 18
+CVBG_EXPECTED_KA27_HANGAR = 8
 HELO_VALID_ASW_LOADOUTS = {
     "wp_ka-27": {"ASW"},
     "plan_ka-28": {"ASW"},
@@ -1843,12 +1852,19 @@ def check_soviet_required_kills(
         if re.fullmatch(r"Taskforce2Submarine\d+", name)
         and values.get("Nation", "").casefold() == "soviet"
     }
-    min_soviet = 1 if is_submarine_only_mission(mission_path) else 2
-    if not min_soviet <= len(soviet_ships) <= 3:
-        report.error(
-            f"{mission_path.name}: expected {min_soviet}-3 Soviet-aligned hostile ships, "
-            f"found {len(soviet_ships)}"
-        )
+    if mission_number == 10:
+        if len(soviet_ships) != 5:
+            report.error(
+                f"{mission_path.name}: expected 5 Soviet-aligned hostile ships for Mission 10 CVBG, "
+                f"found {len(soviet_ships)}"
+            )
+    else:
+        min_soviet = 1 if is_submarine_only_mission(mission_path) else 2
+        if not min_soviet <= len(soviet_ships) <= 3:
+            report.error(
+                f"{mission_path.name}: expected {min_soviet}-3 Soviet-aligned hostile ships, "
+                f"found {len(soviet_ships)}"
+            )
     for section_name, values in {**soviet_ships, **soviet_subs}.items():
         unit_id = values.get("Type", "")
         reference = values.get("VariantReference", "")
@@ -2113,6 +2129,22 @@ def check_air_operations(
                 if altitude is None or elevation is None or altitude < max(0, elevation) * 3.28084 + 1000:
                     report.error(f"{mission_path.name} [{name}]: player Air Tasking aircraft lacks terrain clearance")
 
+    if mission_number == 10:
+        check_mission10_cvbg_air_operations(
+            mission_path,
+            sections,
+            zone_lat,
+            zone_lon,
+            width,
+            height,
+            map_lat,
+            map_lon,
+            longitude_scale,
+            terrain,
+            report,
+        )
+        return
+
     awacs = sorted(
         [(name, values) for name, values in sections.items()
          if re.fullmatch(r"Taskforce2Aircraft\d+", name)
@@ -2346,6 +2378,281 @@ def check_air_operations(
             or not any(abs((a - b + 180) % 360 - 180) >= 30
                        for i, a in enumerate(bearings) for b in bearings[i + 1:])):
         report.error(f"{mission_path.name}: air waves require separated bearings and multiple altitude profiles")
+
+
+def check_mission10_cvbg_air_operations(
+    mission_path: Path,
+    sections: dict[str, dict[str, str]],
+    zone_lat: float,
+    zone_lon: float,
+    width: float,
+    height: float,
+    map_lat: float,
+    map_lon: float,
+    longitude_scale: float,
+    terrain: bytes | None,
+    report: Report,
+) -> None:
+    """Validate Mission 10 Soviet Kuznetsov CVBG flight-deck ops and CAP standoff."""
+    civ_routes = [
+        name for name in sections if re.fullmatch(r"CivilianRoute\d+", name)
+    ]
+    declared_routes = as_int(sections.get("Mission", {}).get("NumberOfCivilianRoutes"), 0)
+    if civ_routes or declared_routes != 0:
+        report.error(
+            f"{mission_path.name}: Mission 10 CVBG uses autonomous Flight Deck AI and must have "
+            f"NumberOfCivilianRoutes=0 and no CivilianRoute sections (declared={declared_routes}, found={len(civ_routes)})"
+        )
+
+    carriers = [
+        (name, values) for name, values in sections.items()
+        if re.fullmatch(r"Taskforce2Vessel\d+", name)
+        and values.get("Type") == CVBG_CARRIER_TYPE
+    ]
+    if len(carriers) != 1:
+        report.error(
+            f"{mission_path.name}: Mission 10 CVBG requires exactly one {CVBG_CARRIER_TYPE} carrier, "
+            f"found {len(carriers)}"
+        )
+        return
+
+    carrier_name, carrier = carriers[0]
+    if carrier.get("VariantReference") != "Variant1" or carrier.get("Nation") != "Soviet":
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov carrier must use Variant1 and Nation=Soviet"
+        )
+    if carrier.get("CustomAirGroup", "").casefold() != "true":
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov carrier must set CustomAirGroup=True"
+        )
+    if carrier.get("FlightDeckAIDisabled", "").casefold() == "true":
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov Flight Deck AI must remain enabled at t=0 "
+            "(do not set FlightDeckAIDisabled=True)"
+        )
+    if carrier.get("ExcludeFromAIRadarRoutine", "").casefold() != "true":
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov must set ExcludeFromAIRadarRoutine=True"
+        )
+
+    hangar_counts = parse_custom_air_group_counts(carrier)
+    hangar_squadrons = parse_custom_air_group_squadrons(carrier)
+    su33_hangar = hangar_counts.get(CVBG_CAP_AIRCRAFT_TYPE, 0)
+    ka27_hangar = hangar_counts.get("wp_ka-27", 0)
+    if su33_hangar != CVBG_EXPECTED_SU33_HANGAR:
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov hangar must carry {CVBG_EXPECTED_SU33_HANGAR} "
+            f"{CVBG_CAP_AIRCRAFT_TYPE} (18 total minus 2 pre-placed CAP), found {su33_hangar}"
+        )
+    if ka27_hangar != CVBG_EXPECTED_KA27_HANGAR:
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: Kuznetsov hangar must carry {CVBG_EXPECTED_KA27_HANGAR} "
+            f"wp_ka-27 helicopters, found {ka27_hangar}"
+        )
+    su33_squadrons = set(hangar_squadrons.get(CVBG_CAP_AIRCRAFT_TYPE, {}))
+    if not su33_squadrons or not su33_squadrons.issubset(CVBG_SU33_VALID_SQUADRONS):
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: {CVBG_CAP_AIRCRAFT_TYPE} hangar squadrons must be "
+            f"within {sorted(CVBG_SU33_VALID_SQUADRONS)}, found {sorted(su33_squadrons)}"
+        )
+
+    declared_tasks = as_int(carrier.get("FlightDeck_ReadyUpTasks"), -1)
+    task_keys = sorted(
+        (key for key in carrier if re.fullmatch(r"FlightDeck_ReadyUpTask\d+", key)),
+        key=lambda key: int(key.replace("FlightDeck_ReadyUpTask", "")),
+    )
+    if declared_tasks < 2 or declared_tasks != len(task_keys):
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: FlightDeck_ReadyUpTasks={declared_tasks} "
+            f"must match {len(task_keys)} FlightDeck_ReadyUpTaskN entries (>= 2)"
+        )
+    ready_slots = 0
+    has_aa_ready = False
+    has_ashm_ready = False
+    for key in task_keys:
+        parts = [item.strip() for item in carrier[key].split(",")]
+        if len(parts) != 5 or not parts[3].isdigit() or not parts[4].isdigit():
+            report.error(
+                f"{mission_path.name} [{carrier_name}] {key}: expected "
+                "unit_id,Squadron,Loadout,Count,SecondsRemaining"
+            )
+            continue
+        unit_id, squadron, loadout, count_str, _ = parts
+        count = int(count_str)
+        ready_slots += count
+        if unit_id == CVBG_CAP_AIRCRAFT_TYPE:
+            if squadron not in CVBG_SU33_VALID_SQUADRONS:
+                report.error(
+                    f"{mission_path.name} [{carrier_name}] {key}: invalid {CVBG_CAP_AIRCRAFT_TYPE} squadron {squadron!r}"
+                )
+            if loadout not in CVBG_SU33_SAFE_LOADOUTS:
+                report.error(
+                    f"{mission_path.name} [{carrier_name}] {key}: loadout {loadout!r} is outside safe "
+                    f"Workshop intersection {sorted(CVBG_SU33_SAFE_LOADOUTS)}"
+                )
+            if loadout in CVBG_SU33_AA_LOADOUTS:
+                has_aa_ready = True
+            if loadout == "AntiShipHeavy":
+                has_ashm_ready = True
+    if ready_slots > CVBG_KUZNETSOV_DECK_PARK_SLOTS:
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: ready-up tasks request {ready_slots} aircraft, "
+            f"exceeding DeckParkSlots={CVBG_KUZNETSOV_DECK_PARK_SLOTS}"
+        )
+    if not has_aa_ready or not has_ashm_ready:
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: FlightDeck_ReadyUpTasks must mix anti-air "
+            "(AirToAir/AirToAirLongRange) and AntiShipHeavy Su-33 sorties"
+        )
+
+    ammo_cat_count = as_int(carrier.get("FlightDeck_NumberOfAccountableAmmunitionCategories"), 0)
+    ammo_cats: dict[str, tuple[int, int]] = {}
+    for key, raw in carrier.items():
+        if re.fullmatch(r"FlightDeck_AccountableAmmunitionCategory_\d+", key):
+            parts = [item.strip() for item in raw.split(",", 1)]
+            if len(parts) == 2 and "/" in parts[1]:
+                cur_s, max_s = parts[1].split("/", 1)
+                if cur_s.strip().isdigit() and max_s.strip().isdigit():
+                    ammo_cats[parts[0]] = (int(cur_s.strip()), int(max_s.strip()))
+    if ammo_cat_count < 2 or ammo_cat_count != len(ammo_cats):
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: FlightDeck_NumberOfAccountableAmmunitionCategories "
+            f"mismatch (declared={ammo_cat_count}, parsed={len(ammo_cats)})"
+        )
+    for required_cat in ("SovietAdvancedASM", "AirTorpedo"):
+        stock = ammo_cats.get(required_cat)
+        if stock is None or stock[0] <= 0 or stock[1] <= 0:
+            report.error(
+                f"{mission_path.name} [{carrier_name}]: missing positive accountable ammunition category {required_cat!r}"
+            )
+
+    placed_aircraft = sorted(
+        (
+            (name, values) for name, values in sections.items()
+            if re.fullmatch(r"Taskforce2Aircraft\d+", name)
+        ),
+        key=lambda item: int(re.search(r"\d+$", item[0]).group()),
+    )
+    if len(placed_aircraft) != CVBG_EXPECTED_SU33_PLACED:
+        report.error(
+            f"{mission_path.name}: expected {CVBG_EXPECTED_SU33_PLACED} pre-placed {CVBG_CAP_AIRCRAFT_TYPE} CAP "
+            f"aircraft, found {len(placed_aircraft)}"
+        )
+    su33_placed = sum(1 for _, values in placed_aircraft if values.get("Type") == CVBG_CAP_AIRCRAFT_TYPE)
+    if su33_hangar + su33_placed != CVBG_EXPECTED_SU33_TOTAL:
+        report.error(
+            f"{mission_path.name}: total Su-33 count (hangar {su33_hangar} + placed {su33_placed}) "
+            f"must equal {CVBG_EXPECTED_SU33_TOTAL}"
+        )
+    peak_capacity = su33_hangar + su33_placed + ka27_hangar
+    if peak_capacity > CVBG_KUZNETSOV_AIRCRAFT_CAPACITY:
+        report.error(
+            f"{mission_path.name} [{carrier_name}]: peak recovered aircraft ({peak_capacity}) "
+            f"exceeds AircraftCapacity={CVBG_KUZNETSOV_AIRCRAFT_CAPACITY}"
+        )
+
+    for name, flight in placed_aircraft:
+        if flight.get("Type") != CVBG_CAP_AIRCRAFT_TYPE:
+            report.error(
+                f"{mission_path.name} [{name}]: Mission 10 pre-placed hostile aircraft must be "
+                f"{CVBG_CAP_AIRCRAFT_TYPE}, found {flight.get('Type', '')!r}"
+            )
+            continue
+        if flight.get("SquadronReference") not in CVBG_SU33_VALID_SQUADRONS:
+            report.error(
+                f"{mission_path.name} [{name}]: invalid {CVBG_CAP_AIRCRAFT_TYPE} SquadronReference "
+                f"{flight.get('SquadronReference', '')!r}"
+            )
+        if flight.get("LoadoutVariant") != "AirToAir":
+            report.error(
+                f"{mission_path.name} [{name}]: pre-placed Su-33 CAP must use LoadoutVariant=AirToAir"
+            )
+        if flight.get("HomeBase") != carrier_name:
+            report.error(
+                f"{mission_path.name} [{name}]: pre-placed Su-33 CAP must set HomeBase={carrier_name}"
+            )
+        if (
+            flight.get("UnlimitedFuel") != "False"
+            or flight.get("Disabled") == "True"
+            or flight.get("RadarsActive") != "True"
+        ):
+            report.error(
+                f"{mission_path.name} [{name}]: pre-placed Su-33 CAP must be active, finite-fuel, and RadarsActive=True"
+            )
+        raw_wp = flight.get("Waypoints", "").strip()
+        patrol = nm_positions(flight.get("RelativePositionInNM", "")) + nm_positions(raw_wp)
+        alt_fields = [
+            entry.split(",")[1] for entry in
+            (flight.get("RelativePositionInNM", "") + "|" + raw_wp).split("|")
+            if len(entry.split(",")) >= 3
+        ]
+        altitudes = [as_float(val) for val in alt_fields]
+        if (
+            len(patrol) < 4
+            or not raw_wp.endswith("|Loop")
+            or len(altitudes) != len(patrol)
+            or any(alt is None or not 16 <= alt <= 82000 for alt in altitudes)
+        ):
+            report.error(
+                f"{mission_path.name} [{name}]: pre-placed Su-33 CAP must use a closed |Loop orbit with valid altitudes"
+            )
+            continue
+        cap_heading = as_float(flight.get("Heading"))
+        if cap_heading is not None and math.dist(patrol[0], patrol[1]) > 0.1:
+            expected_bearing = math.degrees(
+                math.atan2(patrol[1][0] - patrol[0][0], patrol[1][1] - patrol[0][1])
+            ) % 360
+            heading_diff = abs((cap_heading % 360 - expected_bearing + 180) % 360 - 180)
+            if heading_diff > MAX_INITIAL_HEADING_MISMATCH_DEG:
+                report.error(
+                    f"{mission_path.name} [{name}]: CAP initial Heading={cap_heading:g} "
+                    f"differs from WP1 bearing {expected_bearing:.0f} by {heading_diff:.0f} deg"
+                )
+        legs = list(zip(patrol, patrol[1:]))
+        alt_legs = list(zip(altitudes, altitudes[1:]))
+        if len(patrol) >= 3 and math.dist(patrol[-1], patrol[1]) > 0.1:
+            legs.append((patrol[-1], patrol[1]))
+            alt_legs.append((altitudes[-1], altitudes[1]))
+        standoff_failed = False
+        terrain_failed = False
+        for (start, end), (start_alt, end_alt) in zip(legs, alt_legs):
+            samples = max(1, math.ceil(math.dist(start, end)))
+            for step in range(samples + 1):
+                fraction = step / samples
+                east = start[0] + (end[0] - start[0]) * fraction
+                north = start[1] + (end[1] - start[1]) * fraction
+                sample_alt = start_alt + (end_alt - start_alt) * fraction
+                clearance = minimum_distance_to_deployment_zone_nm(
+                    zone_lat, zone_lon, width, height,
+                    map_lat + north / 60, map_lon + east / longitude_scale,
+                )
+                if not standoff_failed and (clearance is None or clearance < CVBG_CAP_MIN_CLEARANCE_NM):
+                    report.error(
+                        f"{mission_path.name} [{name}]: Su-33 CAP orbit passes within "
+                        f"{0.0 if clearance is None else clearance:.1f} NM of Zone_Deployment; "
+                        f"minimum standoff is {CVBG_CAP_MIN_CLEARANCE_NM:g} NM"
+                    )
+                    standoff_failed = True
+                if terrain is not None and not terrain_failed:
+                    elevation = lowres_elevation(
+                        terrain, map_lat + north / 60, map_lon + east / longitude_scale
+                    )
+                    if elevation is None or sample_alt < max(0, elevation) * 3.28084 + 1000:
+                        report.error(
+                            f"{mission_path.name} [{name}]: Su-33 CAP orbit lacks terrain clearance"
+                        )
+                        terrain_failed = True
+
+    has_picket_surface_search = any(
+        re.fullmatch(r"Taskforce2Vessel\d+", name)
+        and "SurfaceSearch_On" in values.get("Waypoints", "")
+        and "SurfaceSearch_Off" in values.get("Waypoints", "")
+        for name, values in sections.items()
+    )
+    if not has_picket_surface_search:
+        report.error(
+            f"{mission_path.name}: Mission 10 forward picket must cycle SurfaceSearch_On and SurfaceSearch_Off"
+        )
 
 
 def check_military_civilian_routes(
@@ -3013,27 +3320,39 @@ def check_surface_terrain(
                 )
 
 
-def parse_custom_air_group_counts(values: dict[str, str]) -> dict[str, int]:
-    counts: dict[str, int] = {}
+CUSTOM_AIR_GROUP_IGNORED_KEYS = {
+    "Type", "VariantReference", "FlightDeckAIDisabled", "UnlimitedFuel", "Stores",
+    "CrewSkill", "Morale", "GeoPosition", "Nation", "Heading", "CustomAirGroup",
+    "FlightDeck_AmmoCapacity", "MissionType", "WeaponStatus", "RadarsActive",
+    "Damage", "RelativePositionInNM", "Telegraph", "Waypoints",
+    "ExcludeFromAIRadarRoutine", "TowedArrayDeployed", "StationRole",
+    "TaskForceModeAnchor", "Disabled", "HomeBase", "CampaignTag",
+}
+
+
+def parse_custom_air_group_squadrons(values: dict[str, str]) -> dict[str, dict[str, int]]:
+    squadrons: dict[str, dict[str, int]] = {}
     for key, raw in values.items():
-        if key in {
-            "Type", "VariantReference", "FlightDeckAIDisabled", "UnlimitedFuel", "Stores",
-            "CrewSkill", "Morale", "GeoPosition", "Nation", "Heading", "CustomAirGroup",
-            "FlightDeck_AmmoCapacity", "MissionType", "WeaponStatus", "RadarsActive",
-            "Damage", "RelativePositionInNM",
-        }:
+        if key in CUSTOM_AIR_GROUP_IGNORED_KEYS or key.startswith("FlightDeck_"):
             continue
-        # CustomAirGroup stock lines look like pla_j-7c=Squadron1,6
-        total = 0
+        unit_squadrons: dict[str, int] = {}
         for chunk in raw.split("|"):
             parts = [item.strip() for item in chunk.split(",") if item.strip()]
             if len(parts) >= 2 and parts[-1].isdigit():
-                total += int(parts[-1])
+                squadron = parts[0]
+                unit_squadrons[squadron] = unit_squadrons.get(squadron, 0) + int(parts[-1])
             elif len(parts) == 1 and parts[0].isdigit():
-                total += int(parts[0])
-        if total:
-            counts[key] = counts.get(key, 0) + total
-    return counts
+                unit_squadrons["Squadron1"] = unit_squadrons.get("Squadron1", 0) + int(parts[0])
+        if unit_squadrons:
+            squadrons[key] = unit_squadrons
+    return squadrons
+
+
+def parse_custom_air_group_counts(values: dict[str, str]) -> dict[str, int]:
+    return {
+        unit_id: sum(sq_counts.values())
+        for unit_id, sq_counts in parse_custom_air_group_squadrons(values).items()
+    }
 
 
 def check_coastal_defense(
@@ -3417,6 +3736,10 @@ def check_roster(
                 continue
             if section_name.startswith("Taskforce2Vessel"):
                 actual_surface[number].add((unit_id, reference))
+                if values.get("CustomAirGroup", "").casefold() == "true":
+                    for air_type, sq_map in parse_custom_air_group_squadrons(values).items():
+                        for squadron in sq_map:
+                            actual_air.add((air_type, squadron))
             elif section_name.startswith("Taskforce2Submarine"):
                 actual_subs[number].add((unit_id, reference))
             elif section_name.startswith(("Taskforce2Aircraft", "Taskforce2Helicopter")):
@@ -3424,8 +3747,9 @@ def check_roster(
             elif section_name.startswith("Taskforce2LandUnit"):
                 actual_land[number].add((unit_id, reference))
                 if values.get("Type") == ENEMY_AIRBASE_TYPE:
-                    for air_type in parse_custom_air_group_counts(values):
-                        actual_air.add((air_type, "Squadron1"))
+                    for air_type, sq_map in parse_custom_air_group_squadrons(values).items():
+                        for squadron in sq_map:
+                            actual_air.add((air_type, squadron))
         for route_name, route_values in sections.items():
             if not re.fullmatch(r"CivilianRoute\d+", route_name):
                 continue
@@ -3471,14 +3795,16 @@ def check_roster(
         7: {"wp_tu-142m": 1},
         8: {"pla_j-7c": 4, "pla_h-6d": 2, "plaaf_j-10a": 2, "plaaf_kj100a": 1},
         9: {"plaaf_kj100a": 1},
-        10: {"plaaf_kj100a": 1},
+        10: {"wp_su-33": 2},
     }
     expected_airbase_stock = {
         4: {"pla_j-7c": 6, "pla_h-6d": 2},
         5: {"pla_j-7c": 4},
         6: {"pla_j-7c": 4, "pla_h-6d": 2},
         9: {"pla_j-7c": 6, "pla_h-6d": 2, "plaaf_j-10a": 2},
-        10: {"pla_j-7c": 8, "pla_h-6d": 4, "plaaf_j-10a": 4},
+    }
+    expected_carrier_stock = {
+        10: {"wp_su-33": 16, "wp_ka-27": 8},
     }
     expected_helicopter_counts = {
         2: {"plan_ka-28": 1},
@@ -3489,7 +3815,7 @@ def check_roster(
         7: {"wp_ka-27": 1},
         8: {"wp_ka-27": 1, "plan_ka-28": 1},
         9: {"wp_ka-27": 1, "plan_ka-28": 1},
-        10: {"wp_ka-27": 1, "plan_ka-28": 1, "plan_z-9c": 1},
+        10: {"wp_ka-27": 2},
     }
     for number, _, _ in mission_entries:
         sections = mission_sections.get(number, {})
@@ -3526,6 +3852,21 @@ def check_roster(
                 report.error(
                     f"mission {number}: enemy airbase CustomAirGroup stock mismatch "
                     f"(expected={expected_airbase_stock[number]}, actual={stock})"
+                )
+        if number in expected_carrier_stock:
+            carrier = next(
+                (
+                    values for name, values in sections.items()
+                    if re.fullmatch(r"Taskforce2Vessel\d+", name)
+                    and values.get("Type") == CVBG_CARRIER_TYPE
+                ),
+                None,
+            )
+            stock = parse_custom_air_group_counts(carrier) if carrier else {}
+            if stock != expected_carrier_stock[number]:
+                report.error(
+                    f"mission {number}: enemy carrier CustomAirGroup stock mismatch "
+                    f"(expected={expected_carrier_stock[number]}, actual={stock})"
                 )
 
 

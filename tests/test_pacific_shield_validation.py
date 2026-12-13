@@ -449,6 +449,9 @@ class CampaignValidationTests(unittest.TestCase):
                 self.assertFalse(report.errors, report.errors)
                 if campaign.is_submarine_only_mission(path):
                     continue
+                mission_number = int(path.name[:2])
+                if mission_number == 10:
+                    continue
                 modified = deepcopy(sections)
                 awacs = next(unit for name, unit in modified.items()
                              if re.fullmatch(r"Taskforce2Aircraft\d+", name)
@@ -526,20 +529,13 @@ class CampaignValidationTests(unittest.TestCase):
             7: Counter({("wp_tu-142m", "ASW"): 1}),
             8: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2, ("plaaf_kj100a", "Recon"): 1}),
             9: Counter({("plaaf_kj100a", "Recon"): 1}),
-            10: Counter({("plaaf_kj100a", "Recon"): 1}),
+            10: Counter({("wp_su-33", "AirToAir"): 2}),
         }
         expected_route_loadouts = {
             4: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2}),
             5: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2}),
             6: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 2, ("pla_h-6d", "AntiShip"): 2}),
             9: Counter({("pla_j-7c", "Strike"): 2, ("pla_j-7c", "AirToAir"): 4, ("pla_h-6d", "AntiShip"): 2, ("plaaf_j-10a", "AirToAir"): 2}),
-            10: Counter({
-                ("pla_j-7c", "Strike"): 2,
-                ("pla_j-7c", "AirToAir"): 6,
-                ("pla_h-6d", "AntiShip"): 4,
-                ("plaaf_j-10a", "AirToAirIntercept"): 2,
-                ("plaaf_j-10a", "Strike"): 2,
-            }),
         }
         for path in sorted(MISSIONS.glob("*.ini")):
             sections = campaign.parse_ini(path, campaign.Report())
@@ -613,6 +609,18 @@ class CampaignValidationTests(unittest.TestCase):
                     ]
                     self.assertEqual(set(activated), staged)
                     self.assertEqual(len(activated), len(staged))
+                    continue
+                if mission_number == 10:
+                    routes = [name for name in sections if re.fullmatch(r"CivilianRoute\d+", name)]
+                    self.assertEqual(routes, [])
+                    self.assertEqual(int(sections["Mission"].get("NumberOfCivilianRoutes", "0")), 0)
+                    carrier = sections["Taskforce2Vessel1"]
+                    self.assertEqual(carrier.get("Type"), "ru_cv_kuznetsov")
+                    self.assertEqual(carrier.get("CustomAirGroup"), "True")
+                    self.assertNotEqual(carrier.get("FlightDeckAIDisabled"), "True")
+                    self.assertEqual(carrier.get("ExcludeFromAIRadarRoutine"), "True")
+                    hangar = campaign.parse_custom_air_group_counts(carrier)
+                    self.assertEqual(hangar, {"wp_su-33": 16, "wp_ka-27": 8})
                     continue
                 recon = [unit for unit in aircraft.values() if unit.get("Type") == "plaaf_kj100a"]
                 self.assertEqual(len(recon), 1)
@@ -1052,17 +1060,32 @@ class CampaignValidationTests(unittest.TestCase):
         report = campaign.Report()
         campaign.check_air_operations(path, sections, None, report)
         self.assertFalse(report.errors, report.errors)
+        self.assertEqual(sections["Taskforce2Helicopter1"].get("HomeBase"), "Taskforce2Vessel4")
+        self.assertEqual(sections["Taskforce2Helicopter2"].get("HomeBase"), "Taskforce2Vessel1")
 
         # Reject Jianghu II (no FlightDeck) as HomeBase
         bad_home = deepcopy(sections)
-        bad_home["Taskforce2Vessel1"]["Type"] = "plan_ff_jianghu2"
-        bad_home["Taskforce2Helicopter1"]["HomeBase"] = "Taskforce2Vessel1"
+        bad_home["Taskforce2Vessel4"]["Type"] = "plan_ff_jianghu2"
         r1 = campaign.Report()
         campaign.check_air_operations(path, bad_home, None, r1)
         self.assertTrue(any("does not have a FlightDeck" in e for e in r1.errors))
 
+        # Preserve plan_z-9c negative coverage via synthetic fixture after Z-9C removal from M10
+        z9c_template = {
+            "Type": "plan_z-9c",
+            "SquadronReference": "Squadron1",
+            "UnlimitedFuel": "False",
+            "LoadoutVariant": "ASWKiller",
+            "WeaponStatus": "Free",
+            "RelativePositionInNM": "12.00,1000,-18.00",
+            "Heading": "180",
+            "Waypoints": "12.00,1000,-30.00|12.00,1000,-18.00|Loop",
+            "HomeBase": "Taskforce2Vessel4",
+        }
+
         # Reject invalid loadout on plan_z-9c ("ASW" does not exist; must be ASWKiller or ASWHunter)
         bad_loadout = deepcopy(sections)
+        bad_loadout["Taskforce2Helicopter3"] = deepcopy(z9c_template)
         bad_loadout["Taskforce2Helicopter3"]["LoadoutVariant"] = "ASW"
         r2 = campaign.Report()
         campaign.check_air_operations(path, bad_loadout, None, r2)
@@ -1070,6 +1093,7 @@ class CampaignValidationTests(unittest.TestCase):
 
         # Reject AttackAtWaypoint sonobuoy command on plan_z-9c (no sonobuoys carried)
         bad_buoy = deepcopy(sections)
+        bad_buoy["Taskforce2Helicopter3"] = deepcopy(z9c_template)
         bad_buoy["Taskforce2Helicopter3"]["Waypoints"] = (
             "12.00,1000,-30.00/AttackAtWaypoint,wp_rgb-nm1,12.00:1000:-30.00,1|12.00,1000,-18.00|Loop"
         )
@@ -1269,6 +1293,221 @@ class CampaignValidationTests(unittest.TestCase):
             r_terr = campaign.Report()
             campaign.check_air_operations(m04_path, bad_terr, terrain, r_terr)
             self.assertTrue(any("air-wave route lacks terrain clearance" in e for e in r_terr.errors))
+
+    def test_mission10_cvbg_oob_soviet_counts_and_victory_chain(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        m10_path = MISSIONS / "10 Pacific Shield.ini"
+        m10 = campaign.parse_ini(m10_path, campaign.Report())
+
+        # TC-S01: Exact [Mission] counts and MapSymbols
+        mission = m10["Mission"]
+        self.assertEqual(int(mission["NumberOfTaskforce2Vessels"]), 5)
+        self.assertEqual(int(mission["NumberOfTaskforce2Submarines"]), 3)
+        self.assertEqual(int(mission["NumberOfTaskforce2Aircraft"]), 2)
+        self.assertEqual(int(mission["NumberOfTaskforce2Helicopters"]), 2)
+        self.assertEqual(int(mission["NumberOfTaskforce2LandUnits"]), 4)
+        self.assertEqual(int(mission.get("NumberOfCivilianRoutes", "0")), 0)
+        self.assertEqual(int(mission["NumberOfTriggers"]), 3)
+        self.assertEqual(int(m10["MapSymbols"]["NumberOfSymbols"]), 9)
+        self.assertNotIn("MapSymbol_Helicopter3", m10)
+
+        bad_count = deepcopy(m10)
+        bad_count["Mission"]["NumberOfTaskforce2Vessels"] = "6"
+        r_decl = campaign.Report()
+        campaign.check_declared_sections(m10_path, bad_count, r_decl)
+        self.assertTrue(any("NumberOfTaskforce2Vessels=6" in e for e in r_decl.errors))
+
+        # TC-S02: Mission 10 requires exactly 5 Soviet ships; Mission 9 keeps <= 3 cap
+        r_sov_ok = campaign.Report()
+        campaign.check_soviet_required_kills(10, m10_path, m10, inventory, r_sov_ok)
+        self.assertEqual(r_sov_ok.errors, [])
+
+        bad_4_sov = deepcopy(m10)
+        bad_4_sov["Taskforce2Vessel5"]["Nation"] = "China"
+        r_4_sov = campaign.Report()
+        campaign.check_soviet_required_kills(10, m10_path, bad_4_sov, inventory, r_4_sov)
+        self.assertTrue(any("expected 5 Soviet-aligned hostile ships" in e for e in r_4_sov.errors))
+
+        m09_path = MISSIONS / "09 Strait Pressure.ini"
+        m09 = campaign.parse_ini(m09_path, campaign.Report())
+        bad_m09 = deepcopy(m09)
+        bad_m09["Taskforce2Vessel1"]["Nation"] = "Soviet"
+        r_m09_sov = campaign.Report()
+        campaign.check_soviet_required_kills(9, m09_path, bad_m09, inventory, r_m09_sov)
+        self.assertTrue(any("expected 2-3 Soviet-aligned hostile ships" in e for e in r_m09_sov.errors))
+
+        # TC-S09: Trigger2 requires all 5 vessels + 3 subs (MinimumUnits=8) AND NOT player vessels lost
+        self.assertEqual(m10["Trigger2"]["Condition_Condition1_MinimumUnits"], "8")
+        self.assertEqual(m10["Trigger2"]["ConditionsCompleted"], "<Condition1> AND NOT <Condition2>")
+        bad_trig = deepcopy(m10)
+        bad_trig["Trigger2"]["Condition_Condition1_MinimumUnits"] = "7"
+        r_trig = campaign.Report()
+        campaign.check_all_hostile_units_required(m10_path, bad_trig, r_trig)
+        self.assertTrue(any("does not require every hostile ship/submarine" in e for e in r_trig.errors))
+
+        # TC-S10: Moving Kuznetsov outside contact oval or adding orphan MapSymbol_Helicopter3 fails
+        bad_oval = deepcopy(m10)
+        bad_oval["Taskforce2Vessel1"]["RelativePositionInNM"] = "500,0,500"
+        r_oval = campaign.Report()
+        campaign.check_map_display_policy(m10_path, bad_oval, r_oval)
+        self.assertTrue(any("outside the contact estimate" in e for e in r_oval.errors))
+
+        bad_helo_sym = deepcopy(m10)
+        bad_helo_sym["MapSymbols"]["NumberOfSymbols"] = "10"
+        bad_helo_sym["MapSymbols"]["Symbol10"] = "MapSymbol_Helicopter3"
+        bad_helo_sym["MapSymbol_Helicopter3"] = deepcopy(m10["MapSymbol_Helicopter2"])
+        r_helo_sym = campaign.Report()
+        campaign.check_map_display_policy(m10_path, bad_helo_sym, r_helo_sym)
+        self.assertTrue(any("MapSymbol_Helicopter*" in e for e in r_helo_sym.errors))
+
+    def test_mission10_cvbg_carrier_airgroup_readyups_ammo_and_cap_standoff(self):
+        m10_path = MISSIONS / "10 Pacific Shield.ini"
+        m10 = campaign.parse_ini(m10_path, campaign.Report())
+
+        # Baseline passes
+        r_ok = campaign.Report()
+        campaign.check_air_operations(m10_path, m10, None, r_ok)
+        self.assertEqual(r_ok.errors, [])
+
+        # TC-S03: Hangar listing 18 Su-33 + 2 placed (20 total) fails
+        bad_20 = deepcopy(m10)
+        bad_20["Taskforce2Vessel1"]["wp_su-33"] = "Squadron1,12|Squadron2,6"
+        r_20 = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_20, None, r_20)
+        self.assertTrue(any("hangar must carry 16 wp_su-33" in e for e in r_20.errors))
+        self.assertTrue(any("total Su-33 count" in e for e in r_20.errors))
+
+        # TC-S03: Disabling Flight Deck AI at t=0 fails (D3)
+        bad_deck = deepcopy(m10)
+        bad_deck["Taskforce2Vessel1"]["FlightDeckAIDisabled"] = "True"
+        r_deck = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_deck, None, r_deck)
+        self.assertTrue(any("Flight Deck AI must remain enabled" in e for e in r_deck.errors))
+
+        # TC-S03: Removing ExcludeFromAIRadarRoutine fails (D7)
+        bad_radar = deepcopy(m10)
+        del bad_radar["Taskforce2Vessel1"]["ExcludeFromAIRadarRoutine"]
+        r_radar = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_radar, None, r_radar)
+        self.assertTrue(any("ExcludeFromAIRadarRoutine=True" in e for e in r_radar.errors))
+
+        # TC-S03: AA-only ReadyUpTasks (no AntiShipHeavy) fails (D4)
+        bad_mix = deepcopy(m10)
+        bad_mix["Taskforce2Vessel1"]["FlightDeck_ReadyUpTask2"] = "wp_su-33,Squadron1,AirToAir,2,0"
+        bad_mix["Taskforce2Vessel1"]["FlightDeck_ReadyUpTask3"] = "wp_su-33,Squadron1,AirToAirLongRange,2,900"
+        r_mix = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_mix, None, r_mix)
+        self.assertTrue(any("must mix anti-air" in e for e in r_mix.errors))
+
+        # TC-S03: Omitting SovietAdvancedASM fails (EC-4)
+        bad_ammo = deepcopy(m10)
+        del bad_ammo["Taskforce2Vessel1"]["FlightDeck_AccountableAmmunitionCategory_1"]
+        bad_ammo["Taskforce2Vessel1"]["FlightDeck_NumberOfAccountableAmmunitionCategories"] = "1"
+        r_ammo = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_ammo, None, r_ammo)
+        self.assertTrue(any("SovietAdvancedASM" in e for e in r_ammo.errors))
+
+        # TC-S03: Exceeding DeckParkSlots=12 fails
+        bad_slots = deepcopy(m10)
+        bad_slots["Taskforce2Vessel1"]["FlightDeck_ReadyUpTask1"] = "wp_su-33,Squadron1,AirToAirLongRange,8,0"
+        r_slots = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_slots, None, r_slots)
+        self.assertTrue(any("DeckParkSlots=12" in e for e in r_slots.errors))
+
+        # TC-S03: Adding a CivilianRoute fails (D3)
+        bad_route = deepcopy(m10)
+        bad_route["Mission"]["NumberOfCivilianRoutes"] = "1"
+        bad_route["CivilianRoute1"] = {"StartTime": "300", "SpawnFrom": "Taskforce2Vessel1"}
+        r_route = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_route, None, r_route)
+        self.assertTrue(any("NumberOfCivilianRoutes=0" in e for e in r_route.errors))
+
+        # TC-S05: CAP at 50 NM from Zone_Deployment, RadarsActive=False, or without |Loop fails
+        bad_cap_near = deepcopy(m10)
+        bad_cap_near["Taskforce2Aircraft1"]["RelativePositionInNM"] = "10.00,18000,-35.00"
+        r_near = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_cap_near, None, r_near)
+        self.assertTrue(any("minimum standoff is 95 NM" in e for e in r_near.errors))
+
+        bad_cap_off = deepcopy(m10)
+        bad_cap_off["Taskforce2Aircraft1"]["RadarsActive"] = "False"
+        r_off = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_cap_off, None, r_off)
+        self.assertTrue(any("RadarsActive=True" in e for e in r_off.errors))
+
+        bad_cap_noloop = deepcopy(m10)
+        bad_cap_noloop["Taskforce2Aircraft2"]["Waypoints"] = "54.00,18000,40.00|62.00,18000,40.00|62.00,18000,56.00"
+        r_noloop = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_cap_noloop, None, r_noloop)
+        self.assertTrue(any("closed |Loop orbit" in e for e in r_noloop.errors))
+
+        # TC-S07: Stripping Sovremenny picket SurfaceSearch cycling fails (D6)
+        bad_picket = deepcopy(m10)
+        bad_picket["Taskforce2Vessel5"]["Waypoints"] = (
+            "14.87,0,-27.95/SetSensors,Sonar_On|13.73,0,-40.90/SetSensors,Sonar_Off"
+        )
+        r_picket = campaign.Report()
+        campaign.check_air_operations(m10_path, bad_picket, None, r_picket)
+        self.assertTrue(any("forward picket must cycle SurfaceSearch_On and SurfaceSearch_Off" in e for e in r_picket.errors))
+
+        # TC-S07: Adding TowedArrayDeployed=True to Kuznetsov fails
+        bad_kuz_towed = deepcopy(m10["Taskforce2Vessel1"])
+        bad_kuz_towed["TowedArrayDeployed"] = "True"
+        r_towed = campaign.Report()
+        campaign.check_waypoint_commands_and_heading(m10_path, "Taskforce2Vessel1", bad_kuz_towed, r_towed)
+        self.assertTrue(any("has no towed sonar array" in e for e in r_towed.errors))
+
+    def test_mission10_cvbg_tactical_groups_slava_rearmost_and_thin_coastal(self):
+        inventory = campaign.parse_inventory(ROOT / "Unit-Inventory.csv", campaign.Report())
+        m10_path = MISSIONS / "10 Pacific Shield.ini"
+        m10 = campaign.parse_ini(m10_path, campaign.Report())
+
+        # TC-S06: Moving Kuznetsov >3 NM behind both Slavas fails Slava rearmost rule
+        bad_rear = deepcopy(m10)
+        bad_rear["Taskforce2Vessel1"]["RelativePositionInNM"] = "52.00,0,75.00"
+        r_rear = campaign.Report()
+        campaign.check_surface_deployment_bands(m10_path, bad_rear, r_rear)
+        self.assertTrue(any("Slava must be the rearmost ship" in e for e in r_rear.errors))
+
+        # TC-S08: Adding airfield_small_1 to Mission 10 fails check_coastal_defense
+        bad_airfield = deepcopy(m10)
+        bad_airfield["Taskforce2LandUnit5"] = {
+            "Type": campaign.ENEMY_AIRBASE_TYPE,
+            "VariantReference": "Variant3",
+            "Nation": "China",
+            "GeoPosition": "30.035,122.250,grounded",
+            "CustomAirGroup": "True",
+            "FlightDeckAIDisabled": "True",
+        }
+        r_af = campaign.Report()
+        campaign.check_coastal_defense(10, m10_path, bad_airfield, inventory, r_af)
+        self.assertTrue(any("enemy airbase land units are not allowed" in e for e in r_af.errors))
+
+        # TC-S11: Roster carrier CustomAirGroup stock check catches hangar drift
+        roster = campaign.parse_ini(
+            ROOT / "campaigns" / "pacific-shield" / "enemy_theater_roster.ini",
+            campaign.Report(),
+        )
+        camp = campaign.parse_ini(
+            ROOT / "campaigns" / "pacific-shield" / "campaign.ini",
+            campaign.Report(),
+        )
+        mission_entries = [
+            (n, ROOT / camp[f"Mission{n}"]["MissionFile"].replace("\\", "/"), camp[f"Mission{n}"])
+            for n in range(1, 11)
+        ]
+        mission_sections = {
+            n: campaign.parse_ini(p, campaign.Report()) for n, p, _ in mission_entries
+        }
+        r_roster_ok = campaign.Report()
+        campaign.check_roster(roster, mission_entries, mission_sections, r_roster_ok)
+        self.assertEqual(r_roster_ok.errors, [])
+
+        bad_sections = deepcopy(mission_sections)
+        bad_sections[10]["Taskforce2Vessel1"]["wp_su-33"] = "Squadron1,12|Squadron2,6"
+        r_roster_bad = campaign.Report()
+        campaign.check_roster(roster, mission_entries, bad_sections, r_roster_bad)
+        self.assertTrue(any("enemy carrier CustomAirGroup stock mismatch" in e for e in r_roster_bad.errors))
 
 
 if __name__ == "__main__":
