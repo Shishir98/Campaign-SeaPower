@@ -19,7 +19,8 @@ Every mission's player-facing text spans three places that must agree on date, o
 - **Preserve validator requirements:**
   - `BriefingText_en.xml` must be valid XML (`<Grid><TextBlock>...</TextBlock></Grid>`).
   - Include the mission's exact date in a format recognized by `check_briefing_date`.
-  - State the required hostile kill policy accurately (all hostile surface ships; plus Han submarine in Missions 3, 9, 10; neutral/aircraft/land units optional).
+  - State the required hostile kill policy accurately and only name objectives that the mission triggers enforce: Mission 1 neutrals survive; Mission 3 convoy arrival and Taiwan survive; Mission 5 Kadena and Type 12 survive; Mission 6 Guam survive; Mission 10 Taiwan survive. Flagship survival is required on every mission.
+  - Do not leave player-facing `TODO-PC` notes in briefings.
 
 ## Verification
 

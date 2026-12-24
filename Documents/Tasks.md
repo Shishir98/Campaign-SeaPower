@@ -14,21 +14,21 @@ Running checklist for the 2025 conversion on `feature/2025-conversion`. `main` r
 
 ## TODO-PC: verify or run on the Windows PC
 
-- [ ] Enable the recommended 2025 mods, including F-22 `3418252667`
-- [ ] Regenerate `Unit-Inventory.csv` with a 2025 date screen and re-run `python tools/check_2025_inventory.py --year 2025`
-- [ ] Record the real F-22 unit ID and replace placeholder `usaf_f-22a`
-- [ ] Open Nimitz / Wasp / Tripoli `AircraftSupported` lists and fill `overrides/usn_cvn_nimitz_2025.ini`
-- [ ] Confirm 0.9.0 override / file-layer syntax
+- [x] F-22 Raptor `3418252667` is installed. Campaign ID is locked to `usaf_f-22_s5` (ServiceDate 2017). `usaf_f-22_s6` starts in 2026 and is unused.
+- [ ] Enable Workshop `3418252667` in Sea Power Mod Manager. The folder is downloaded, but `usersettings.ini` currently has no load-order entry.
+- [ ] Regenerating `Unit-Inventory.csv` with a 2025 date screen remains later work
+- [ ] Run `missions/test_f35b_nimitz.ini`. Installed Nimitz `AircraftSupported` is commented out; ship the override only if F-35B is ignored
+- [ ] Confirm 0.9.0 override / file-layer syntax only if the F-35B test requires it
 - [ ] Audit YJ-21, YJ-18, SM-6, LRASM, NSM, Zircon, DF-21D, DF-26B ammunition IDs and ranges
 - [ ] Search for a Bastion launcher ID
 - [ ] Confirm Shandong stand-in and JMSDF Kongo / Izumo / Soryu availability
-- [ ] Set play areas in the Mission Editor, especially Guam at about 2,500 nm
-- [ ] Confirm Taskforce3 / RoC alliance behaviour
+- [ ] Confirm the 0.9 auto play area, especially Mission 6 Guam / DF-26
+- [ ] Confirm Taskforce3 / RoC alliance behaviour in-game
 - [ ] Confirm terrain clearance of authored land coordinates
 - [ ] Run every sandbox mission and fill the results table
 - [ ] Load the campaign, check Builder prices and flags
 - [ ] Play each mission once, then a fresh-save campaign run
-- [ ] Ask Euromod's author before publishing the Nimitz override
+- [ ] Ask Euromod's author before publishing any Nimitz override
 
 ## Open runtime blockers
 

@@ -11,7 +11,7 @@ Based on Triassic Games' guide "How to Create a Linear Campaign in Sea Power" (I
 - [reference-task-force-mode.md](reference-task-force-mode.md): `[TaskForceMode]`, roster, prices, difficulty, generation types, multiple task forces, deployment zones, Waves, Air Tasking, aircraft prep, repairs, ports, rewards, commanders, ribbons.
 - [reference-airbases-variables.md](reference-airbases-variables.md): campaign airbases, post-mission airbase actions, dynamic enemy generation, campaign variables, player choices.
 
-This skill covers the general Sea Power campaign mechanics. For 2005 Pacific Shield invariants (2005 cutoffs, tactical groups, EMCON, validators), also follow [sea-power-mission-author](../sea-power-mission-author/SKILL.md).
+This skill covers the general Sea Power campaign mechanics. For 2025 Pacific Shield invariants (required mods, named objectives, tactical groups, EMCON, validators), also follow [sea-power-mission-author](../sea-power-mission-author/SKILL.md).
 
 ## Workflow
 

@@ -11,7 +11,7 @@ Nothing in this guide has been run in-game on this desk pass. Fill the results t
 3. Load from **Scenarios**, not from the Mission Editor. The editor recompiles on launch and can drop manual INI keys.
 4. For `test_df26_guam.ini` and `test_playarea_2500nm.ini`, open the mission in the Mission Editor first, set the play area so it contains the DF-26 TEL, save, then launch from Scenarios. Exact play-area INI keys were not in the 2005 files and are `[TODO-PC]`.
 5. For `test_f35b_nimitz.ini`, first run **without** the override and record whether F-35B appears. Then fill [overrides/usn_cvn_nimitz_2025.ini.template](../overrides/usn_cvn_nimitz_2025.ini.template) from the installed Euromod file and run again.
-6. For `test_f22_radar.ini`, open Workshop `3418252667` and replace every `usaf_f-22a` string if that is not the real unit ID. The ID is not in the current inventory.
+6. For `test_f22_radar.ini`, enable Workshop `3418252667`. The sandbox uses locked ID `usaf_f-22_s5`.
 7. For `test_roc_allied_side.ini`, if Taskforce3 is hostile or neutral, set Taskforce1-Taskforce3 as allies in the 0.9 relationship matrix, save, and relaunch from Scenarios.
 8. Terrain clearance of the authored land coordinates is `[TODO-PC]`. If a TEL or airbase is in the sea or on a slope, move it in the editor and note the new coordinate.
 

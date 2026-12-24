@@ -9,10 +9,10 @@ Sandbox findings are not in yet. Coordinates, IDs and start bands follow the con
 ## Mission 1 - Spratly Shadow - 10 November 2025
 
 - Centre: 9.8N 114.5E
-- Objective: survive the ambush, identify, sink the PLAN surface group, avoid neutrals
-- Enemy: Type 052D x2, Type 054A x2, Type 056A; Fiery Cross / Subi stand-in airbases; HQ-9B; YJ-12B; J-11B and J-10C
+- Objective: sink the PLAN surface group; neutral fishing and coastal traffic must survive; flagship must survive
+- Enemy: Type 052D x2, Type 054A x2, Type 056A; Fiery Cross / Subi stand-in airbases that launch CivilianRoute raids; HQ-9B; YJ-12B; J-11B and J-10C
 - Start: surface group 180-250 nm; reef bases closer than the later coastal band because they are the ambush geography
-- Victory: all hostile surface ships destroyed
+- Victory: all hostile surface ships destroyed; neutrals and flagship survive
 
 ## Mission 2 - Bashi Gate - 15 November 2025
 
@@ -29,7 +29,7 @@ Sandbox findings are not in yet. Coordinates, IDs and start bands follow the con
 - Enemy: 052D x2, 054A x2, rear Type 055, H-6K, KJ-500
 - Allied: Taskforce3 Kidd and OHP MLU, `Nation=RoC`; Hualien stand-in airbase
 - Start: first contact 200-250 nm; rear 300-400 nm
-- Victory: all hostile surface ships destroyed; Taiwan objectives survive
+- Victory: all hostile surface ships destroyed; convoy reaches Hualien; Taiwanese ships and airbase survive
 - Unlocks optional Mission 4 and main Missions 5 and 6
 
 ## Mission 4 - Quiet Waters - 24 November 2025 (optional, submarines only)
@@ -45,8 +45,8 @@ Sandbox findings are not in yet. Coordinates, IDs and start bands follow the con
 - Centre: 26.4N 127.8E
 - Objective: defend Kadena and the Type 12 battery
 - Enemy: H-6K, J-16, J-10C, DF-21D, CJ-10, 052D/054A group
-- Player airbase: Kadena stand-in with F-22 placeholder and `raaf_f-35a`
-- Victory: hostile surface ships destroyed; Kadena survives
+- Player airbase: Kadena stand-in with `usaf_f-22_s5` and `raaf_f-35a`
+- Victory: hostile surface ships destroyed; Kadena and the Type 12 battery survive
 
 ## Mission 6 - Second Island Chain - 3 December 2025
 
@@ -54,9 +54,9 @@ Sandbox findings are not in yet. Coordinates, IDs and start bands follow the con
 - Objective: defend Guam, hunt the 093B
 - Enemy: DF-26B, H-6N, Type 093B
 - Player airbase: Andersen stand-in
-- Play area: about 2,500 nm. TODO-PC: set in the Mission Editor
+- Play area: Sea Power 0.9 auto-generates up to 5,000 nm. DF-26 is about 1,742 nm from Guam. Confirm the auto area in the Mission Editor.
 - Victory: 093B destroyed; Guam survives
-- Unlocks Mission 7
+- Mission 7 requires both Missions 5 and 6
 
 ## Mission 7 - Northern Fleet Arrives - 8 December 2025
 
@@ -90,5 +90,5 @@ Sandbox findings are not in yet. Coordinates, IDs and start bands follow the con
 - Enemy: ro-ro lift, 055, 052D, 054A, 056A, remaining Gorshkov, HQ-9B, YJ-12B, DF-21D, J-16, J-10C
 - Allied: RoC proxies and Hualien stand-in
 - Start: amphibious echelon 120-200 nm; coastal 150-300 nm; launchers 400-600 nm
-- Victory: all hostile surface ships destroyed; Taiwan objectives survive
+- Victory: all hostile surface ships destroyed; Taiwanese ships and Hualien airbase survive
 - Final mission

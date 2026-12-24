@@ -7,7 +7,7 @@ description: Place and verify Sea Power naval routes, patrol loops, deployment r
 
 ## Clearance & Geometry Rules
 
-All coordinates in mission `.ini` files must satisfy both terrain rasters checked by `validate_pacific_shield.py`:
+The 2025 validator currently checks start-band distances rather than both terrain rasters. After play areas are confirmed in-game, coordinates in mission `.ini` files must still satisfy both terrain rasters:
 
 - **Low-resolution raster (`0.05°` `lowres.raw`):**
   - Surface starts, routes, and patrol loops (sampled every `0.25 NM`): >= `10 NM` from land-cell centers, >= `50 m` water depth.

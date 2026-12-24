@@ -6,7 +6,7 @@ Evidence labels: `[DOCUMENTED]` external or plan source; `[FILE]` inventory CSV 
 
 ## What this desk pass could and could not do
 
-- `[FILE]` `Unit-Inventory.csv` has 10,537 variant/squadron rows from the base game and 38 enabled Workshop providers. Its `date_screen` column is a **2005** screen (`2005 in stated range` / `2005 outside stated range` / `unknown`). Almost every 2025 hull is therefore marked "outside" that 2005 screen even when the variant is in service in 2025.
+- `[FILE]` `Unit-Inventory.csv` has the original 10,537 variant/squadron rows plus three Workshop `3418252667` F-22 Squadron1 rows. Its `date_screen` column is still a **2005** screen (`2005 in stated range` / `2005 outside stated range` / `unknown`). Almost every 2025 hull is therefore marked "outside" that 2005 screen even when the variant is in service in 2025.
 - `[FILE]` The CSV records unit IDs, providers, nations, stated service dates, loadout **names**, and explicit Task Force costs. It does **not** record ammunition IDs, `AircraftSupported` lists, radar fit, or weapon ranges.
 - `[UNKNOWN]` This environment has no Sea Power install and no Workshop folders, so unit `.ini` files were not opened.
 - The repository has **no** inventory-generation script. The CSV was produced on the author's Windows PC. After the 2025 mod set is installed, regenerate the CSV there, then re-run `python tools/check_2025_inventory.py`.
@@ -47,12 +47,30 @@ python tools/check_2025_inventory.py --year 2025
 | Type 12 SSM-ER | `3470643173` | Present | Inventory ID is `jp_12ssmht`, not a "Type 12" filename. |
 | F-35C Alt Loadouts | `3607989779` | Absent | Optional LRASM gap-filler. F-35C inventory loadouts currently have no LRASM name. |
 | Modern Russian Air & Naval Pack | `3838296454` | Present | `wp_mig-29kr`, `wp_su-33m`, `wp_ka_27m`, `wp_mig-31k`. Also contains alt-history ships (`wp_cv_orel_m`, `wp_su-57`) that the plan says to skip. |
-| F-22 Raptor | `3418252667` | Absent | No `f-22` / `f22` unit ID in the CSV. `[TODO-PC]` read the aircraft filename. |
+| F-22 Raptor | `3418252667` | Appended | `usaf_f-22` (2005, APG-77), `usaf_f-22_s5` (2017, APG-77v4), `usaf_f-22_s6` (2026). 2025 pick is `usaf_f-22_s5`. Folder is downloaded; enable it in Mod Manager. |
 | USAF Tanker Pack | `3726962737` | Absent | No KC-46 / KC-135 ID in the CSV. |
 | Kuznetsov + Su-33 | `3438479626` | Present | `ru_cv_kuznetsov` dated `1991\|2025`; `wp_su-33`. |
 | MiG-29A & F-16A pack | `3416372890` | Present | `usaf_f-16a` squadrons are Osea / US / Ustio, not RoC. |
 
 Duplicate-class rule from the plan: Modern PLAN Systems for PLAN surface combatants; Red Storm Arsenal for Fujian, 093A/B, J-15T where MPS is not used, Russian surface ships and RSA land sites.
+
+## Required Workshop IDs
+
+These IDs are required. The validator fails if `...\workshop\content\1286220\<id>\` is missing. Sea Power does not enforce a local `_info.ini` `ModDependencies` key; Steam required items still have to be set on the Workshop page.
+
+Required and present as Workshop folders on this PC: `3629144864`, `3390330875`, `3737267013`, `3413868677`, `3775128499`, `3812111085`, `3733719765`, `3597650470`, `3468260539`, `3695809489`, `3820759806`, `3470643173`, `3838296454`, `3438479626`, `3434072450`, `3416372890`, `3418252667`.
+
+F-22 lock: roster, Missions 5/6/9, and `missions/test_f22_radar.ini` use `usaf_f-22_s5`. `usaf_f-22_s6` starts in 2026 and is not used. Enable `3418252667` in Mod Manager; the current `usersettings.ini` load order does not list it.
+
+Not required this pass: USAF Tanker Pack `3726962737`, F-35C Alt Loadouts `3607989779`, Keel, Combat Cost Tracker, Flight Deck Ops, Dynamic Campaigns, extra Cold War navy packs.
+
+Load-order hazards:
+
+- RSA currently sits above US Naval Aviation, so RSA `usn_e-2d` (`AvailableLoadouts=AEW`) wins over US Naval Aviation (`Recon`). Missions request `LoadoutVariant=AEW`.
+- Operation Shchit Rodiny `3790775879` can override Su-33.
+- Campaign folder is below most unit mods until a Nimitz override is shipped.
+
+`[FILE]` Installed Nimitz `usn_cvn_nimitz_2025.ini` has `#AircraftSupported=...` commented out. The override stub stays unshipped until an in-game F-35B embark test.
 
 ## PLAN
 
@@ -131,7 +149,7 @@ Duplicate-class rule from the plan: Modern PLAN Systems for PLAN surface combata
 | SSN | `usn_ssn_virginia_block3` / `_block4` | Confirmed | `3390330875` | 2014-2020 / 2020-2027 | |
 | Air wing | `usn_fa-18e_blk3`, `usn_fa-18f_blk3`, `usn_f-35c`, `usmc_f-35b`, `usn_ea-18g`, `usn_e-2d`, `usn_p-8a`, `usn_mh-60r` | Confirmed | `3737267013` (E-2D also RSA) | various | F-35C inventory loadouts have AntiShip / AntiShipHeavy, not LRASM. F-35B has `AntiShip_LRASM_ER_Developmental`. |
 | F-35A stand-in | `raaf_f-35a` | Confirmed, Squadrons1-3 | `3820759806` | 2020-2022 | Nation=Australia. No LRASM loadout name. |
-| F-22 | plan: confirm in Phase 1 | **Not found** | `3418252667` absent | | `[TODO-PC]` |
+| F-22 | `usaf_f-22_s5` | Confirmed, Squadron1 | `3418252667` | 2017 | Loadouts `AirToAir`, `StrikePrecision`. No `TaskForceCost`; roster `|60`. Radar `AN/APG-77v4`. Runtime radar still unverified. |
 | Japan | `jmsdf_ddg_maya`, `jmsdf_ddg_atago`, `jmsdf_ffg_mogami`, `jmsdf_dd_asahi` | Confirmed | `3695809489` | 2007-2021, Mogami unknown | |
 | Japan | Kongo, Akizuki, Izumo, Hyuga, Soryu, Taigei | **Not found** | | | Mod page listed them; this CSV snapshot does not. |
 | Japan coastal | Type 12 | Confirmed as `jp_12ssmht` Variant1 | `3470643173` | unknown | |
@@ -172,20 +190,17 @@ Exact plan strings missing from the CSV:
 - `plaaf_h-6k`, `plan_y-9`, `pla_hq-16_tel`
 - `rfn_ffg_22350_1` .. `_4`, `rfn_cvt_20380` (use the combined filenames)
 - `wp_bastion`
-- Any F-22 ID
 - Any KC-46 / KC-135 ID
 - JMSDF Kongo, Akizuki, Izumo, Hyuga, Soryu, Taigei
 - `usn_mv-22b` (USMC `usmc_mv-22b` exists)
 
 ## F-35B on Nimitz
 
-`[UNKNOWN]` `usn_cvn_nimitz_2025` `AircraftSupported` was not readable here.
+`[FILE]` Installed `3390330875\vessels\usn_cvn_nimitz_2025.ini` has `#AircraftSupported=usn_f-35c,usn_fa-18e,usn_fa-18f,usn_ea-18g,usn_e-2d,usn_mh-60r` commented out.
 
-Plan: assume `usmc_f-35b` is missing. Add it through a **one-key** selective override. Do not copy the Euromod vessel file into this repo.
+Do not ship the override until `missions/test_f35b_nimitz.ini` shows that F-35B is ignored. If an override is later required, keep it to a one-key selective file. Do not copy the Euromod vessel file into this repo.
 
 Template: [overrides/usn_cvn_nimitz_2025.ini.template](../overrides/usn_cvn_nimitz_2025.ini.template).
-
-`[TODO-PC]` Open the installed Nimitz file, copy the current `AircraftSupported` line, append `usmc_f-35b` if needed, and confirm 0.9.0 file-layer / `#!extend` syntax. Then run `missions/test_f35b_nimitz.ini`.
 
 Wasp / Tripoli F-35B support is also `[TODO-PC]`. `usn_lha_tripoli` loadout `NoHarriers` suggests a STOVL deck, but that is not proof.
 
@@ -196,12 +211,12 @@ Do these on the Windows PC. Tick them in [Sandbox-Test-Guide.md](Sandbox-Test-Gu
 1. Install / enable every recommended mod, including F-22 (`3418252667`). Confirm Euromod Main Pack is present even though it has no CSV rows.
 2. Regenerate `Unit-Inventory.csv` with a **2025** date screen. Re-run `python tools/check_2025_inventory.py --year 2025`.
 3. Open `3390330875\vessels\usn_cvn_nimitz_2025.ini` and record `AircraftSupported`. Repeat for `usn_lhd_wasp` and `usn_lha_tripoli`.
-4. Open the F-22 mod `aircraft` folder and record the exact unit ID, squadrons, loadouts, and whether a radar sensor is present after 0.9.0.
+4. F-22 files: `usaf_f-22_s5` / Squadron1 / 2017 / `AirToAir,StrikePrecision` / radar `AN/APG-77v4` (file MaxRange 295.5). Ammo files: AIM-120D-3 89.2 nm, AIM-9X Blk2 12 nm, GBU-39 44.8 nm. Squadron files declare `NumberOfSquadrons=7` but only `[Default]` and `[Squadron1]`. Radar tracking after 0.9.0 is still `[TODO-PC]`.
 5. Open magazines / loadouts for YJ-21, YJ-18, SM-6, LRASM, NSM, Zircon, DF-21D, DF-26B. Record ammo IDs and `MaxLaunchRange`.
 6. Search RSA / RN21 `land_units` for Bastion. Record the ID or confirm it is absent.
 7. Confirm JMSDF Kongo / Izumo / Soryu IDs if you still want them; they are not in the current CSV.
-8. Confirm 0.9.0 play-area INI keys by saving a large mission from the Mission Editor.
-9. Confirm 0.9.0 allied-side / relationship-matrix keys for a RoC Taskforce3.
+8. Confirm the 0.9 auto-generated play area, especially Mission 6. No mission INI play-area key was found in the game DLL or official campaigns.
+9. Confirm 0.9.0 allied-side / relationship-matrix behaviour for a RoC Taskforce3. Missions 3 and 10 now declare `[Sides]` / `[Relations]`.
 10. Confirm Task Force Builder prices for Nimitz 2025, F-35B, F-22, `raaf_f-35a`, Kidd, OHP, F-16A. Current CSV has empty `explicit_taskforce_cost` for the 2025 US hulls.
 11. Ask Euromod's author before publishing any Nimitz override.
 12. Run every `missions/test_*.ini` from the Scenarios menu and fill the results table.

@@ -4,11 +4,11 @@
     PACIFIC SHIELD - 9. PHILIPPINE SEA CARRIER BATTLE
     <LineBreak/>15 December 2025
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>Fujian and a Liaoning stand-in for Shandong are in the Philippine Sea with a heavy escort.
+    <LineBreak/>Fujian and a Liaoning stand-in for Shandong are in the Philippine Sea with a heavy escort. Both carriers embark J-15T, J-35, and KJ-600 aircraft.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Defeat both carrier groups and the escorting submarine. Destroy all hostile surface ships and the hostile submarine.
+    <LineBreak/>Destroy all hostile surface ships and the hostile submarine. The flagship must survive.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>Carrier groups start 400-600 nm out. H-6K raids come from 800+ nm. TODO-PC: no Shandong model was indexed; plan_cv_liaoning is the stand-in.
+    <LineBreak/>Carrier groups start 480-500 nm out. An H-6K raid starts farther west.
     <LineBreak/><LineBreak/>MAP ESTIMATES
     <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
   </TextBlock>

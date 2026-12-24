@@ -4,11 +4,11 @@
     PACIFIC SHIELD - 8. SEA OF JAPAN SORTIE
     <LineBreak/>11 December 2025
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>Optional JMSDF-heavy intercept of a Russian Pacific Fleet sortie from Vladivostok.
+    <LineBreak/>Optional intercept of a Russian Pacific Fleet sortie. The Varyag group, an escorting submarine, Su-30SM and Su-35S aircraft, and a Bal coastal battery are in the area. This mission expires after Mission 9.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Stop the Varyag group and the escorting submarine. Destroy all hostile surface ships and the hostile submarine.
+    <LineBreak/>Destroy all hostile surface ships and the hostile submarine. The flagship must survive.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>The Varyag group starts 250-400 nm out. Coastal sites are 300+ nm away. TODO-PC: Bastion ID was not in the inventory; this mission uses wp_bal only.
+    <LineBreak/>The Varyag group starts 250-400 nm out. The Bal battery is ashore near the Russian coast.
     <LineBreak/><LineBreak/>MAP ESTIMATES
     <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
   </TextBlock>

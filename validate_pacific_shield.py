@@ -29,10 +29,50 @@ UNLOCK_PARENTS = {
     4: "3",
     5: "3",
     6: "3",
-    7: "6",
+    7: "5,6",
     8: "7",
     9: "7",
     10: "9",
+}
+EXPIRES_AFTER = {4: "7", 8: "9"}
+REQUIRED_WORKSHOP_IDS = (
+    "3629144864",
+    "3390330875",
+    "3737267013",
+    "3413868677",
+    "3775128499",
+    "3812111085",
+    "3733719765",
+    "3597650470",
+    "3468260539",
+    "3695809489",
+    "3820759806",
+    "3470643173",
+    "3838296454",
+    "3438479626",
+    "3434072450",
+    "3416372890",
+    "3418252667",
+)
+DEFAULT_WORKSHOP_ROOT = Path(r"D:\SteamLibrary\steamapps\workshop\content\1286220")
+NAMED_OBJECTIVES = {
+    1: ("DestroySurface", "AvoidNeutrals", "FlagshipMustSurvive"),
+    2: ("DestroyHostiles", "FlagshipMustSurvive"),
+    3: ("DestroySurface", "ConvoyArrive", "TaiwanSurvive", "FlagshipMustSurvive"),
+    4: ("DestroyHostiles", "FlagshipMustSurvive"),
+    5: ("DestroySurface", "KadenaSurvive", "Type12Survive", "FlagshipMustSurvive"),
+    6: ("DestroySub", "GuamSurvive", "FlagshipMustSurvive"),
+    7: ("DestroyHostiles", "FlagshipMustSurvive"),
+    8: ("DestroyHostiles", "FlagshipMustSurvive"),
+    9: ("DestroyHostiles", "FlagshipMustSurvive"),
+    10: ("DestroySurface", "TaiwanSurvive", "FlagshipMustSurvive"),
+}
+BRIEFING_PROMISES = {
+    1: ("Neutral", "flagship"),
+    3: ("convoy", "survive"),
+    5: ("Kadena", "Type 12"),
+    6: ("Guam", "survive"),
+    10: ("Taiwanese", "survive"),
 }
 OPTIONAL_MISSIONS = {4, 8}
 SUBMARINE_ONLY_MISSIONS = {4}
@@ -60,7 +100,8 @@ TAIWAN_PROXY_IDS = {
     "rocn_ss_hai_shih",
     "usaf_f-16a",
 }
-UNCONFIRMED_IDS = {"usaf_f-22a"}
+UNCONFIRMED_IDS: set[str] = set()
+F22_ID = "usaf_f-22_s5"
 BALLISTIC_IDS = {"pla_df-21d_tel", "pla_df-26b_tel", "pla_cj-10_tel"}
 SURFACE_TACTICAL_GROUPS_FILE = "surface_tactical_groups.ini"
 YEAR = 2025
@@ -232,6 +273,24 @@ def check_campaign(campaign: dict[str, dict[str, str]], report: Report) -> None:
         if number in SUBMARINE_ONLY_MISSIONS:
             if section.get("MinVessels") != "0" or section.get("MaxVessels") != "0":
                 report.error(f"[Mission{number}]: submarine-only mission must set MaxVessels=0")
+        if number in EXPIRES_AFTER and section.get("ExpiresAfterMissionComplete") != EXPIRES_AFTER[number]:
+            report.error(
+                f"[Mission{number}]: expected ExpiresAfterMissionComplete={EXPIRES_AFTER[number]}"
+            )
+        if number not in OPTIONAL_MISSIONS and section.get("MissionType") != "Main":
+            report.error(f"[Mission{number}]: expected MissionType=Main")
+        if not section.get("MissionSequenceName_en"):
+            report.error(f"[Mission{number}]: missing MissionSequenceName_en")
+        for key in (
+            "TaskForceModeThreatProfileShip",
+            "TaskForceModeThreatProfileAir",
+            "TaskForceModeThreatProfileSub",
+            "TaskForceModeThreatProfileLand",
+        ):
+            if key not in section:
+                report.error(f"[Mission{number}]: missing {key}")
+        if number == 4 and "submarine" not in section.get("MissionSpecialNote_en", "").casefold():
+            report.error("[Mission4]: MissionSpecialNote_en must describe the detached submarine operation")
 
 
 def check_mission(
@@ -251,6 +310,10 @@ def check_mission(
         ("Taskforce2Vessel", "NumberOfTaskforce2Vessels"),
         ("Taskforce2Submarine", "NumberOfTaskforce2Submarines"),
         ("Taskforce2LandUnit", "NumberOfTaskforce2LandUnits"),
+        ("Taskforce1LandUnit", "NumberOfTaskforce1LandUnits"),
+        ("Taskforce3Vessel", "NumberOfTaskforce3Vessels"),
+        ("NeutralVessel", "NumberOfNeutralVessels"),
+        ("CivilianRoute", "NumberOfCivilianRoutes"),
         ("Trigger", "NumberOfTriggers"),
     ):
         declared = as_int(mission.get(key), 0)
@@ -276,6 +339,14 @@ def check_mission(
             alt = f"{expected.day} {expected.strftime('%B %Y')}"
             if alt not in text and stamp not in text:
                 report.error(f"{briefing_path.name}: briefing date {alt} is missing")
+            if "TODO-PC" in text or "TODO-PC" in path.read_text(encoding="utf-8-sig"):
+                # Player-facing TODO notes are removed; remaining TODO-PC comments stay in unit sections.
+                briefing_has_todo = "TODO-PC" in text
+                if briefing_has_todo:
+                    report.error(f"{briefing_path.name}: player-facing TODO-PC note remains")
+            for promise in BRIEFING_PROMISES.get(number, ()):
+                if promise.casefold() not in text.casefold():
+                    report.error(f"{briefing_path.name}: briefing is missing promised objective text {promise!r}")
 
     anchors = [
         name
@@ -313,6 +384,58 @@ def check_mission(
 
     if number == 7 and not any(values.get("Type") == "ru_cv_kuznetsov" for values in sections.values()):
         report.error(f"{path.name}: Northern Fleet mission must include ru_cv_kuznetsov")
+
+    raw_text = path.read_text(encoding="utf-8-sig")
+    if "TODO-PC: set play area" in raw_text:
+        report.error(f"{path.name}: play-area TODO comment is still present")
+    if "Play area is auto-generated by Sea Power 0.9" not in raw_text:
+        report.error(f"{path.name}: missing 0.9 auto play-area note")
+
+    language = sections.get("Language_en", {})
+    objectives = sections.get("Taskforce1_Objectives", {})
+    for objective_id in NAMED_OBJECTIVES[number]:
+        if objective_id not in objectives:
+            report.error(f"{path.name}: missing named objective {objective_id}")
+        if f"Objective_{objective_id}" not in language:
+            report.error(f"{path.name}: missing Objective_{objective_id}")
+    if "StartmessageForecast" not in language:
+        report.error(f"{path.name}: missing StartmessageForecast")
+    if "Main" in objectives:
+        report.error(f"{path.name}: generic Objective Main should be replaced by named objectives")
+
+    if "Sides" not in sections or "Relations" not in sections:
+        report.error(f"{path.name}: missing [Sides] or [Relations]")
+    elif sections.get("Relations", {}).get("Taskforce1,Taskforce2") != "Hostile":
+        report.error(f"{path.name}: Taskforce1 and Taskforce2 must be Hostile")
+    if number in (3, 10):
+        relations = sections.get("Relations", {})
+        if relations.get("Taskforce1,Taskforce3") != "Friendly":
+            report.error(f"{path.name}: Taskforce3 must be Friendly to Taskforce1")
+        if relations.get("Taskforce2,Taskforce3") != "Hostile":
+            report.error(f"{path.name}: Taskforce3 must be Hostile to Taskforce2")
+    if number == 1:
+        if as_int(mission.get("NumberOfNeutralVessels"), 0) < 3:
+            report.error(f"{path.name}: Mission 1 needs neutral fishing/coastal traffic")
+        if as_int(mission.get("NumberOfCivilianRoutes"), 0) < 2:
+            report.error(f"{path.name}: Mission 1 reef bases must launch CivilianRoute raids")
+        if any(values.get("FlightDeckAIDisabled", "").casefold() == "true" for values in sections.values()):
+            report.error(f"{path.name}: reef bases must not keep FlightDeckAIDisabled=True")
+
+    for name, values in sections.items():
+        if values.get("Type") == "usn_e-2d" and values.get("LoadoutVariant") != "AEW":
+            report.error(f"{path.name} [{name}]: E-2D must use LoadoutVariant=AEW for the current RSA-winning load order")
+        if values.get("Type") == "wp_bal" and values.get("Nation") != "Soviet":
+            report.error(f"{path.name} [{name}]: Bal battery must use Nation=Soviet")
+        if values.get("Type") in {"civ_ms_roro_a", "civ_ms_roro_ferry"} and values.get("Nation") != "China":
+            report.error(f"{path.name} [{name}]: ro-ro lift must keep Nation=China")
+
+    if number == 9:
+        for carrier_name in ("Taskforce2Vessel1", "Taskforce2Vessel2"):
+            carrier = sections.get(carrier_name, {})
+            if carrier.get("CustomAirGroup", "").casefold() != "true":
+                report.error(f"{path.name} [{carrier_name}]: enemy carrier needs CustomAirGroup")
+            if "plan_j-15t" not in carrier or "plan_j-35" not in carrier:
+                report.error(f"{path.name} [{carrier_name}]: enemy carrier needs a 2025 PLAN wing")
 
     return sections
 
@@ -397,6 +520,7 @@ def check_roster(path: Path, inventory: dict[tuple[str, str], list[dict[str, str
         "usaf_f-16a",
         "jmsdf_ddg_maya",
         "ran_ddg_hobart",
+        F22_ID,
     }
     found: set[str] = set()
     for section in ("AllowedVessels", "AllowedSubmarines", "AllowedAircraft", "AllowedHelicopters"):
@@ -408,8 +532,114 @@ def check_roster(path: Path, inventory: dict[tuple[str, str], list[dict[str, str
     missing = required - found
     if missing:
         report.error(f"player_task_force_roster.ini missing required units: {sorted(missing)}")
-    if "usaf_f-22a" not in found and not any("f-22" in item for item in found):
-        report.warn("roster has no confirmed F-22 ID; placeholder or TODO remains")
+    if "usaf_f-22a" in found:
+        report.error("roster still uses placeholder usaf_f-22a")
+    elif F22_ID not in found:
+        report.error(f"roster must use confirmed F-22 ID {F22_ID}")
+
+
+def workshop_root(explicit: Path | None = None) -> Path | None:
+    if explicit is not None:
+        return explicit
+    if DEFAULT_WORKSHOP_ROOT.is_dir():
+        return DEFAULT_WORKSHOP_ROOT
+    return None
+
+
+def squadron_start_year(squadron_path: Path) -> int | None:
+    if not squadron_path.is_file():
+        return None
+    for raw in squadron_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
+        line = raw.strip()
+        if line.startswith("ServiceDate="):
+            value = line.split("=", 1)[1].split("|", 1)[0].strip()
+            try:
+                return int(value)
+            except ValueError:
+                return None
+    return None
+
+
+def discover_f22_id(workshop: Path) -> str | None:
+    aircraft = workshop / "3418252667" / "aircraft"
+    if not aircraft.is_dir():
+        return None
+    eligible: list[tuple[int, str]] = []
+    for path in aircraft.glob("*.ini"):
+        name = path.stem.casefold()
+        if "squadron" in name or "variant" in name:
+            continue
+        if "f-22" not in name and "f22" not in name:
+            continue
+        start = squadron_start_year(path.with_name(f"{path.stem}_squadrons.ini"))
+        if start is None or start <= YEAR:
+            eligible.append((start or 0, path.stem))
+    if not eligible:
+        return None
+    eligible.sort()
+    return eligible[-1][1]
+
+
+def check_required_mods(report: Report, workshop: Path | None) -> str | None:
+    if workshop is None:
+        report.warn("Workshop folder not found; required-mod checks are skipped")
+        return None
+    missing = [mod_id for mod_id in REQUIRED_WORKSHOP_IDS if not (workshop / mod_id).is_dir()]
+    for mod_id in missing:
+        report.error(f"required Workshop folder missing: {workshop / mod_id}")
+    return discover_f22_id(workshop) if "3418252667" not in missing else None
+
+
+def check_f22_placeholder(root: Path, report: Report, real_id: str | None) -> None:
+    placeholder_hits = []
+    search_roots = [
+        root / "campaigns" / "pacific-shield",
+        root / "missions",
+    ]
+    for folder in search_roots:
+        if not folder.exists():
+            continue
+        for path in folder.rglob("*"):
+            if path.suffix.lower() not in {".ini", ".csv"}:
+                continue
+            text = path.read_text(encoding="utf-8-sig", errors="ignore")
+            if "usaf_f-22a" in text:
+                placeholder_hits.append(str(path.relative_to(root)))
+    if real_id:
+        if placeholder_hits:
+            report.error(
+                f"F-22 Workshop folder is present as {real_id}; replace placeholder usaf_f-22a in {placeholder_hits}"
+            )
+        roster = (root / "campaigns" / "pacific-shield" / "player_task_force_roster.ini").read_text(
+            encoding="utf-8-sig"
+        )
+        if real_id not in roster:
+            report.error(f"roster must use confirmed F-22 ID {real_id}")
+        if real_id != F22_ID:
+            report.error(f"discovered F-22 ID {real_id} does not match locked campaign ID {F22_ID}")
+    elif placeholder_hits:
+        report.warn("F-22 Workshop 3418252667 is not installed; placeholder usaf_f-22a remains")
+
+
+def check_e2d_and_nimitz(root: Path, report: Report) -> None:
+    workshop = workshop_root()
+    if workshop is None:
+        return
+    rsa = workshop / "3413868677" / "aircraft" / "usn_e-2d.ini"
+    usna = workshop / "3737267013" / "aircraft" / "usn_e-2d.ini"
+    if rsa.is_file() and "AvailableLoadouts=AEW" not in rsa.read_text(encoding="utf-8", errors="ignore"):
+        report.warn("RSA usn_e-2d no longer advertises AEW; re-check the locked E-2D loadout")
+    if usna.is_file() and "AvailableLoadouts=Recon" not in usna.read_text(encoding="utf-8", errors="ignore"):
+        report.warn("US Naval Aviation usn_e-2d no longer advertises Recon")
+    nimitz = workshop / "3390330875" / "vessels" / "usn_cvn_nimitz_2025.ini"
+    if nimitz.is_file():
+        text = nimitz.read_text(encoding="utf-8", errors="ignore")
+        if "usmc_f-35b" in text and "AircraftSupported=" in text and "#AircraftSupported=" not in text:
+            report.warn("Nimitz AircraftSupported is active; confirm whether usmc_f-35b is listed")
+        elif "#AircraftSupported=" in text:
+            report.warn(
+                "Nimitz AircraftSupported is commented out; F-35B embark still needs an in-game check before shipping an override"
+            )
 
 
 def check_override(root: Path, report: Report) -> None:
@@ -428,6 +658,7 @@ def check_override(root: Path, report: Report) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--workshop-root", type=Path, default=None)
     args = parser.parse_args(argv)
     root = args.root.resolve()
     report = Report()
@@ -435,9 +666,14 @@ def main(argv: list[str] | None = None) -> int:
     campaign = parse_ini(campaign_dir / "campaign.ini", report)
     check_campaign(campaign, report)
     inventory = parse_inventory(root / "Unit-Inventory.csv", report)
+    workshop = workshop_root(args.workshop_root)
+    real_f22 = check_required_mods(report, workshop)
+    check_f22_placeholder(root, report, real_f22)
 
     if not game_install_present(root):
         report.warn("game install not found; terrain, AircraftSupported file reads, and unit .ini inspection are skipped")
+    else:
+        check_e2d_and_nimitz(root, report)
 
     for number in range(1, 11):
         section = campaign.get(f"Mission{number}", {})

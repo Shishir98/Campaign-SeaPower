@@ -48,7 +48,7 @@ Force: Kuznetsov with Su-33 / MiG-29KR / Ka-27M, one or two Gorshkov frigates, o
 - No indexed Shandong model: Mission 9 uses `plan_cv_liaoning`.
 - No Type 071/075/076: invasion lift uses civilian ro-ro with `Nation=China`.
 - No modern Taiwan navy mod: Kidd, OHP MLU, F-16A, Patriot and Harpoon proxies.
-- F-22 unit ID is unconfirmed. Missions and the roster currently use placeholder `usaf_f-22a`.
+- F-22 is `usaf_f-22_s5` from Workshop `3418252667`. The 2026 `usaf_f-22_s6` airframe is outside the campaign window.
 - F-35A is `raaf_f-35a` with `Nation=US` where authored.
 - F-35B on Nimitz needs the AircraftSupported override.
 - Bastion was not in the inventory; Mission 8 uses `wp_bal` only.

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generate the 2025 Pacific Shield campaign shell, missions, briefings and rosters.
 
-Sandbox results are not in yet. Unverified IDs stay marked with TODO comments.
+FROZEN. The authored files under campaigns/pacific-shield/ are the source of truth.
+Do not re-run this script; it deletes and rewrites missions/.
 """
 
 from __future__ import annotations
@@ -13,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CAMPAIGN = ROOT / "campaigns" / "pacific-shield"
 MISSIONS = CAMPAIGN / "missions"
 
-# TODO-PC: confirm F-22 unit ID from Workshop 3418252667. usaf_f-22a is a placeholder.
-F22_ID = "usaf_f-22a"
+# Locked from Workshop 3418252667. usaf_f-22_s6 starts in 2026 and is not used.
+F22_ID = "usaf_f-22_s5"
 
 
 def offset(lat: float, lon: float, east_nm: float, north_nm: float) -> tuple[float, float]:
@@ -960,7 +961,7 @@ def write_campaign_files() -> None:
         "usn_ea-18g=Squadron1,Squadron2|48\n"
         "usn_e-2d=Squadron1,Squadron2|45\n"
         "usn_p-8a=Squadron1,Squadron2|45\n"
-        f"; TODO-PC: confirm F-22 unit ID. Placeholder {F22_ID}.\n"
+        f"; Workshop 3418252667: {F22_ID} is the 2017 Increment 3.2B airframe. usaf_f-22_s6 starts in 2026.\n"
         f"{F22_ID}=Squadron1|60\n"
         "raaf_f-35a=Squadron1,Squadron2|50\n"
         "usaf_f-16a=Squadron2|35\n"
@@ -987,6 +988,10 @@ def write_campaign_files() -> None:
 
 
 def main() -> None:
+    raise SystemExit(
+        "Frozen: campaigns/pacific-shield is now hand-edited. "
+        "Do not re-run tools/generate_2025_campaign.py; it deletes and rewrites missions/."
+    )
     MISSIONS.mkdir(parents=True, exist_ok=True)
     for old in MISSIONS.glob("*"):
         if old.is_file():

@@ -4,11 +4,11 @@
     PACIFIC SHIELD - 6. SECOND ISLAND CHAIN
     <LineBreak/>3 December 2025
     <LineBreak/><LineBreak/>SITUATION
-    <LineBreak/>Guam and Apra Harbor are inside DF-26 range. A Type 093B is shadowing the carrier.
+    <LineBreak/>Guam is inside DF-26 range. A Type 093B is shadowing the defense group. An H-6N is also in the area.
     <LineBreak/><LineBreak/>MISSION
-    <LineBreak/>Protect Guam, hunt the 093B, and survive the ballistic salvo. Destroy the hostile submarine. Guam must survive.
+    <LineBreak/>Destroy the hostile submarine. Guam must survive. The flagship must survive.
     <LineBreak/><LineBreak/>PLANNING
-    <LineBreak/>DF-26 launchers are about 1,600-1,800 nm away. Open this mission in the Mission Editor and set a play area near 2,500 nm before the first campaign run. TODO-PC: confirm play-area INI keys.
+    <LineBreak/>The DF-26 launcher is about 1,742 nm from Guam. Sea Power 0.9 auto-generates the play area from units and waypoints, up to 5,000 nm per side. Confirm that auto area includes the launcher before the first campaign run.
     <LineBreak/><LineBreak/>MAP ESTIMATES
     <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
   </TextBlock>
