@@ -1,0 +1,15 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 10. STRAIT OF DECISION
+    <LineBreak/>20 December 2025
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>The invasion echelon is in the Taiwan Strait. Remaining Russian ships support the PLAN. Taiwanese ports and airbases must survive.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Sink the amphibious echelon and escorts and keep Taiwan's ports and airbases alive. Destroy all hostile surface ships. Taiwanese objectives must survive.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>The amphibious echelon starts 120-200 nm out. Coastal sites are 150-300 nm. Launchers are 400-600 nm, inside the PRC missile umbrella.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
+  </TextBlock>
+</Grid>

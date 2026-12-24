@@ -1,0 +1,15 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 2. BASHI GATE
+    <LineBreak/>15 November 2025
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>The Luzon Strait must be cleared for coalition transit. A submarine barrier and corvette pickets hold the gate.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Destroy the submarine barrier and the corvette pickets. Destroy all hostile surface ships and all hostile submarines.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Submarines start 40-120 nm out. Surface pickets start 150-250 nm out.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
+  </TextBlock>
+</Grid>

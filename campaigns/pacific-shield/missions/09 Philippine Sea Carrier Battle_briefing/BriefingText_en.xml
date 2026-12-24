@@ -1,0 +1,15 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 9. PHILIPPINE SEA CARRIER BATTLE
+    <LineBreak/>15 December 2025
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>Fujian and a Liaoning stand-in for Shandong are in the Philippine Sea with a heavy escort.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Defeat both carrier groups and the escorting submarine. Destroy all hostile surface ships and the hostile submarine.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Carrier groups start 400-600 nm out. H-6K raids come from 800+ nm. TODO-PC: no Shandong model was indexed; plan_cv_liaoning is the stand-in.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
+  </TextBlock>
+</Grid>

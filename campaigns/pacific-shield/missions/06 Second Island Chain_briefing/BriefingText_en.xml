@@ -1,0 +1,15 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 6. SECOND ISLAND CHAIN
+    <LineBreak/>3 December 2025
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>Guam and Apra Harbor are inside DF-26 range. A Type 093B is shadowing the carrier.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Protect Guam, hunt the 093B, and survive the ballistic salvo. Destroy the hostile submarine. Guam must survive.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>DF-26 launchers are about 1,600-1,800 nm away. Open this mission in the Mission Editor and set a play area near 2,500 nm before the first campaign run. TODO-PC: confirm play-area INI keys.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
+  </TextBlock>
+</Grid>

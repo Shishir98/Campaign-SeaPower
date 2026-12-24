@@ -1,0 +1,15 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextBlock FontSize="{StaticResource Font.Size.Header}" TextWrapping="Wrap">
+    PACIFIC SHIELD - 4. QUIET WATERS
+    <LineBreak/>24 November 2025
+    <LineBreak/><LineBreak/>SITUATION
+    <LineBreak/>Optional submarine-only strike south of the Taiwan Strait. Civilian ro-ro hulls form the amphibious staging echelon.
+    <LineBreak/><LineBreak/>MISSION
+    <LineBreak/>Sink the amphibious lift and its escorts. Destroy all hostile surface ships and the hostile submarine.
+    <LineBreak/><LineBreak/>PLANNING
+    <LineBreak/>Escorts start 30-80 nm from the submarine launch area. Surface ships and airwing do not deploy.
+    <LineBreak/><LineBreak/>MAP ESTIMATES
+    <LineBreak/>Outlines labelled Estimated are planning estimates, not engine-enforced engagement boundaries. Real 2025 weapon ranges drive the start distances. Emission control and offboard sensors are the opening problem.
+  </TextBlock>
+</Grid>
