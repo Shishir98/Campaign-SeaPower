@@ -1,0 +1,27 @@
+; Pacific Shield 2025 selective override TEMPLATE.
+; Do NOT copy the Euromod usn_cvn_nimitz_2025.ini file into this repository.
+; Euromod forbids modification and redistribution without permission.
+;
+; Purpose: add usmc_f-35b to the Nimitz 2025 AircraftSupported list so a
+; CustomAirGroup can embark F-35B. Inspect the installed file first:
+;   SteamLibrary\steamapps\workshop\content\1286220\3390330875\vessels\usn_cvn_nimitz_2025.ini
+; Find [FlightDeck] AircraftSupported=...
+;
+; Preferred 0.9.0 approach: a one-key selective override / file layer shipped
+; with this campaign mod. Exact 0.9.0 layer syntax is unverified on this desk
+; run. Community meta-commands #!alias / #!extend may also work; confirm in
+; the installed documentation before enabling.
+;
+; After you copy the CURRENT AircraftSupported value from the installed file,
+; append ,usmc_f-35b if it is missing, then save the result as:
+;   <campaign-mod>\vessels\usn_cvn_nimitz_2025.ini
+; Keep this campaign mod ABOVE Euromod Modern US Navy in the Mod Manager.
+;
+; Fallback: a tiny companion override mod that contains only this one file.
+;
+; TODO(PC): paste the real AircraftSupported list below. Do not guess it.
+
+#!extend vessels/usn_cvn_nimitz_2025.ini
+
+[FlightDeck]
+; AircraftSupported=<paste current list from the installed Euromod file>,usmc_f-35b
